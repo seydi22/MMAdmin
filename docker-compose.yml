@@ -1,5 +1,7 @@
 # Portail d'administration. Le backend Docker doit déjà écouter sur le port 5000
 # de cette machine. nginx relaie /api et /uploads vers ce port.
+# Adresse publique : http://82.151.70.92 (ports 80 et 443 ouverts côté réseau).
+# Le port 5000 n'est pas exposé sur Internet : l'API passe par ce nginx.
 
 services:
   portail:
@@ -8,6 +10,6 @@ services:
     container_name: pnam-portail
     restart: unless-stopped
     ports:
-      - "8080:80"
+      - "80:80"
     extra_hosts:
       - "host.docker.internal:host-gateway"
