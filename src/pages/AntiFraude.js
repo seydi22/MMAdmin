@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import Sidebar from '../components/Sidebar';
 import API_BASE_URL from '../config/apiConfig';
+import { resolveImageUrl } from '../utils/imageUrl';
 import { formatMerchantStatutLabel } from '../utils/merchantStatus';
 import { formatMsisdn } from '../utils/saisie';
 import './Dashboard.css';
@@ -33,7 +34,7 @@ function Photo({ src, legende, nom, miseEnEvidence }) {
   return (
     <figure className={miseEnEvidence ? 'is-focus' : ''}>
       <figcaption>{legende} · {nom}</figcaption>
-      {src ? <img src={src} alt={`${legende} de ${nom}`} /> : <p>Photo absente.</p>}
+      {src ? <img src={resolveImageUrl(src)} alt={`${legende} de ${nom}`} /> : <p>Photo absente.</p>}
     </figure>
   );
 }

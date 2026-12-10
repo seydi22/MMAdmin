@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { FaSpinner, FaCheck, FaTimes, FaCamera, FaIdCard, FaPassport } from 'react-icons/fa';
 import { formatMerchantStatutLabel, isMerchantLockedDefinitive } from '../utils/merchantStatus';
 import API_BASE_URL from '../config/apiConfig';
+import { resolveImageUrl } from '../utils/imageUrl';
 
 const SupervisorMerchantDetail = ({ merchant, onStatusUpdate }) => {
   const [isLoading, setIsLoading] = useState(false);
@@ -75,7 +76,7 @@ const SupervisorMerchantDetail = ({ merchant, onStatusUpdate }) => {
       <div className="text-4xl text-gray-400 mb-2">{icon}</div>
       <h4 className="text-lg font-semibold mb-2">{label}</h4>
       {url ? (
-        <img src={url} alt={label} className="w-full h-auto rounded-md shadow-md max-h-96 object-contain" />
+        <img src={resolveImageUrl(url)} alt={label} className="w-full h-auto rounded-md shadow-md max-h-96 object-contain" />
       ) : (
         <p className="text-sm text-gray-500">Image non disponible.</p>
       )}

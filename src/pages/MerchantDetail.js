@@ -11,6 +11,7 @@ import {
   canAdminRejectDefinitive,
 } from '../utils/merchantStatus';
 import { formatRecruiterLabel, getAgentIdFromRecruiterRef } from '../utils/recruiterDisplay';
+import { resolveImageUrl } from '../utils/imageUrl';
 import { canSee } from '../utils/portalAccess';
 import './MerchantDetail.css';
 import { FaUser, FaBuilding, FaFileAlt, FaArrowLeft, FaMapMarkerAlt, FaTimes } from 'react-icons/fa';
@@ -32,7 +33,7 @@ const MerchantDetail = () => {
     event.preventDefault();
     event.stopPropagation();
     if (!url) return;
-    setModalImage(url);
+    setModalImage(resolveImageUrl(url));
   };
 
   // Differer la fermeture pour eviter removeChild pendant le traitement du clic.
@@ -347,7 +348,7 @@ const MerchantDetail = () => {
                     onClick={(e) => openImagePreview(e, merchant.qrCodePhotoUrl)}
                   >
                     <h6>Photo du QR code posé</h6>
-                    <img src={merchant.qrCodePhotoUrl} alt="QR Code" />
+                    <img src={resolveImageUrl(merchant.qrCodePhotoUrl)} alt="QR Code" />
                   </div>
                 )}
                 {merchant.paymentTestPhotoUrl && (
@@ -356,7 +357,7 @@ const MerchantDetail = () => {
                     onClick={(e) => openImagePreview(e, merchant.paymentTestPhotoUrl)}
                   >
                     <h6>Capture du test de paiement</h6>
-                    <img src={merchant.paymentTestPhotoUrl} alt="Payment Test" />
+                    <img src={resolveImageUrl(merchant.paymentTestPhotoUrl)} alt="Payment Test" />
                   </div>
                 )}
               </div>
@@ -399,7 +400,7 @@ const MerchantDetail = () => {
                   onClick={(e) => openImagePreview(e, merchant.photoEnseigneUrl)}
                 >
                   <h6>Photo de l'enseigne</h6>
-                  <img src={merchant.photoEnseigneUrl} alt="Enseigne" />
+                  <img src={resolveImageUrl(merchant.photoEnseigneUrl)} alt="Enseigne" />
                 </div>
                 {merchant.pieceIdentite?.type === 'cni' && (
                   <>
@@ -408,14 +409,14 @@ const MerchantDetail = () => {
                       onClick={(e) => openImagePreview(e, merchant.pieceIdentite.cniRectoUrl)}
                     >
                       <h6>CNI Recto</h6>
-                      <img src={merchant.pieceIdentite.cniRectoUrl} alt="CNI Recto" />
+                      <img src={resolveImageUrl(merchant.pieceIdentite.cniRectoUrl)} alt="CNI Recto" />
                     </div>
                     <div
                       className="image-item-details"
                       onClick={(e) => openImagePreview(e, merchant.pieceIdentite.cniVersoUrl)}
                     >
                       <h6>CNI Verso</h6>
-                      <img src={merchant.pieceIdentite.cniVersoUrl} alt="CNI Verso" />
+                      <img src={resolveImageUrl(merchant.pieceIdentite.cniVersoUrl)} alt="CNI Verso" />
                     </div>
                   </>
                 )}
@@ -425,7 +426,7 @@ const MerchantDetail = () => {
                     onClick={(e) => openImagePreview(e, merchant.pieceIdentite.passeportUrl)}
                   >
                     <h6>Passeport</h6>
-                    <img src={merchant.pieceIdentite.passeportUrl} alt="Passeport" />
+                    <img src={resolveImageUrl(merchant.pieceIdentite.passeportUrl)} alt="Passeport" />
                   </div>
                 )}
               </div>
