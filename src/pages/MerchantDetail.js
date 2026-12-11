@@ -25,7 +25,7 @@ const MerchantDetail = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [modalImage, setModalImage] = useState(null);
-  const ignoreBackdropClose = useRef(false);
+  const previewArmed = useRef(false);
   const [showDefinitiveModal, setShowDefinitiveModal] = useState(false);
   const [definitiveReason, setDefinitiveReason] = useState('');
   const [definitiveSubmitting, setDefinitiveSubmitting] = useState(false);
@@ -35,31 +35,38 @@ const MerchantDetail = () => {
     event.preventDefault();
     event.stopPropagation();
     if (!url) return;
-    ignoreBackdropClose.current = true;
+    previewArmed.current = false;
     setModalImage(resolveImageUrl(url));
-    window.setTimeout(() => {
-      ignoreBackdropClose.current = false;
-    }, 400);
-  };
-
-  const closeImagePreview = () => {
-    if (ignoreBackdropClose.current) return;
-    window.setTimeout(() => setModalImage(null), 0);
   };
 
   useEffect(() => {
     if (!modalImage) return undefined;
 
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') closeImagePreview();
-    };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    previewArmed.current = false;
+
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setModalImage(null);
+    };
+    const onPointerDown = (event) => {
+      if (!previewArmed.current) return;
+      const dialog = document.getElementById('photo-preview-dialog');
+      if (dialog && dialog.contains(event.target)) return;
+      setModalImage(null);
+    };
+
     window.addEventListener('keydown', onKeyDown);
+    const armTimer = window.setTimeout(() => {
+      previewArmed.current = true;
+      document.addEventListener('pointerdown', onPointerDown);
+    }, 0);
 
     return () => {
+      window.clearTimeout(armTimer);
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
     };
   }, [modalImage]);
 
@@ -351,7 +358,7 @@ const MerchantDetail = () => {
                 {merchant.qrCodePhotoUrl && (
                   <div
                     className="image-item-details"
-                    onClick={(e) => openImagePreview(e, merchant.qrCodePhotoUrl)}
+                    onMouseDown={(e) => openImagePreview(e, merchant.qrCodePhotoUrl)}
                   >
                     <h6>Photo du QR code posé</h6>
                     <img src={resolveImageUrl(merchant.qrCodePhotoUrl)} alt="QR Code" />
@@ -360,7 +367,7 @@ const MerchantDetail = () => {
                 {merchant.paymentTestPhotoUrl && (
                   <div
                     className="image-item-details"
-                    onClick={(e) => openImagePreview(e, merchant.paymentTestPhotoUrl)}
+                    onMouseDown={(e) => openImagePreview(e, merchant.paymentTestPhotoUrl)}
                   >
                     <h6>Capture du test de paiement</h6>
                     <img src={resolveImageUrl(merchant.paymentTestPhotoUrl)} alt="Payment Test" />
@@ -403,7 +410,7 @@ const MerchantDetail = () => {
               <div className="image-gallery-details">
                 <div
                   className="image-item-details"
-                  onClick={(e) => openImagePreview(e, merchant.photoEnseigneUrl)}
+                  onMouseDown={(e) => openImagePreview(e, merchant.photoEnseigneUrl)}
                 >
                   <h6>Photo de l'enseigne</h6>
                   <img src={resolveImageUrl(merchant.photoEnseigneUrl)} alt="Enseigne" />
@@ -412,14 +419,14 @@ const MerchantDetail = () => {
                   <>
                     <div
                       className="image-item-details"
-                      onClick={(e) => openImagePreview(e, merchant.pieceIdentite.cniRectoUrl)}
+                      onMouseDown={(e) => openImagePreview(e, merchant.pieceIdentite.cniRectoUrl)}
                     >
                       <h6>CNI Recto</h6>
                       <img src={resolveImageUrl(merchant.pieceIdentite.cniRectoUrl)} alt="CNI Recto" />
                     </div>
                     <div
                       className="image-item-details"
-                      onClick={(e) => openImagePreview(e, merchant.pieceIdentite.cniVersoUrl)}
+                      onMouseDown={(e) => openImagePreview(e, merchant.pieceIdentite.cniVersoUrl)}
                     >
                       <h6>CNI Verso</h6>
                       <img src={resolveImageUrl(merchant.pieceIdentite.cniVersoUrl)} alt="CNI Verso" />
@@ -429,7 +436,7 @@ const MerchantDetail = () => {
                 {merchant.pieceIdentite?.type === 'passeport' && (
                   <div
                     className="image-item-details"
-                    onClick={(e) => openImagePreview(e, merchant.pieceIdentite.passeportUrl)}
+                    onMouseDown={(e) => openImagePreview(e, merchant.pieceIdentite.passeportUrl)}
                   >
                     <h6>Passeport</h6>
                     <img src={resolveImageUrl(merchant.pieceIdentite.passeportUrl)} alt="Passeport" />
@@ -442,22 +449,21 @@ const MerchantDetail = () => {
 
         {modalImage && createPortal(
           <div
+            id="photo-preview-overlay"
             className="modal-overlay"
             role="dialog"
             aria-modal="true"
             aria-label="Apercu photo"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) closeImagePreview();
-            }}
           >
             <div
+              id="photo-preview-dialog"
               className="modal-content-details"
-              onClick={(e) => e.stopPropagation()}
               role="presentation"
             >
               <button
                 type="button"
                 className="modal-close-btn"
+                onMouseDown={(event) => event.stopPropagation()}
                 onClick={() => setModalImage(null)}
                 aria-label="Fermer"
               >
