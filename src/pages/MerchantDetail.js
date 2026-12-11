@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Sidebar from '../components/Sidebar';
@@ -24,6 +25,7 @@ const MerchantDetail = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [modalImage, setModalImage] = useState(null);
+  const ignoreBackdropClose = useRef(false);
   const [showDefinitiveModal, setShowDefinitiveModal] = useState(false);
   const [definitiveReason, setDefinitiveReason] = useState('');
   const [definitiveSubmitting, setDefinitiveSubmitting] = useState(false);
@@ -33,11 +35,15 @@ const MerchantDetail = () => {
     event.preventDefault();
     event.stopPropagation();
     if (!url) return;
+    ignoreBackdropClose.current = true;
     setModalImage(resolveImageUrl(url));
+    window.setTimeout(() => {
+      ignoreBackdropClose.current = false;
+    }, 400);
   };
 
-  // Differer la fermeture pour eviter removeChild pendant le traitement du clic.
   const closeImagePreview = () => {
+    if (ignoreBackdropClose.current) return;
     window.setTimeout(() => setModalImage(null), 0);
   };
 
@@ -434,33 +440,33 @@ const MerchantDetail = () => {
           </div>
         </div>
 
-        {modalImage && (
+        {modalImage && createPortal(
           <div
             className="modal-overlay"
             role="dialog"
             aria-modal="true"
             aria-label="Apercu photo"
-            onMouseDown={(e) => {
-              // mousedown + target check: evite le conflit removeChild du clic
+            onClick={(e) => {
               if (e.target === e.currentTarget) closeImagePreview();
             }}
           >
             <div
               className="modal-content-details"
-              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
               role="presentation"
             >
               <button
                 type="button"
                 className="modal-close-btn"
-                onClick={closeImagePreview}
+                onClick={() => setModalImage(null)}
                 aria-label="Fermer"
               >
                 <FaTimes />
               </button>
               <img src={modalImage} alt="Apercu agrandi" />
             </div>
-          </div>
+          </div>,
+          document.body
         )}
 
         <Modal isOpen={showDefinitiveModal} onClose={() => !definitiveSubmitting && setShowDefinitiveModal(false)}>
