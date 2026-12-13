@@ -17,6 +17,7 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [userRole, setUserRole] = useState(() => localStorage.getItem('userRole'));
+  const [fraudesOuvertes, setFraudesOuvertes] = useState(0);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -59,6 +60,18 @@ const Dashboard = () => {
           seuilHeures: alertesRes.data?.seuilHeures || 24,
         });
 
+        if (canSee('anti-fraude')) {
+          try {
+            const fraudeRes = await axios.get(`${API_BASE_URL}/api/alertes-fraude`, {
+              ...config,
+              params: { statut: 'ouverte' },
+            });
+            setFraudesOuvertes((fraudeRes.data.alertes || []).length);
+          } catch (err) {
+            setFraudesOuvertes(0);
+          }
+        }
+
         setStats({
           pams: (org.pams || []).length,
           sams: users.filter((user) => user.role === 'sam' && user.actif !== false).length,
@@ -95,6 +108,11 @@ const Dashboard = () => {
           <h1>Dashboard</h1>
           <div className="user-info">{userRole === 'backoffice' ? 'Back-office' : 'Administrateur central'}</div>
         </header>
+        {fraudesOuvertes > 0 && canSee('anti-fraude') && (
+          <button type="button" className="delay-banner fraude-banner" onClick={() => navigate('/anti-fraude')}>
+            {fraudesOuvertes} alerte{fraudesOuvertes > 1 ? 's' : ''} anti-fraude : des photos se ressemblent. Ouvrir la revue.
+          </button>
+        )}
 
         {voirDashboard('dashboard-organisation') && (
           <div className="stats-grid">

@@ -1,12 +1,14 @@
 // src/components/Sidebar.js
 
 import React, { useEffect, useState } from 'react';
+import axios from 'axios';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faFileAlt, faChartLine, faSignOutAlt, faStore, faCheckDouble, faCog, faMapMarkedAlt, faSitemap, faList, faGlobe, faClock, faUsers, faBarcode, faShieldHalved, faBars, faXmark } from '@fortawesome/free-solid-svg-icons';
 import './Sidebar.css';
 import logo from '../image/logo.png';
 import { canSee } from '../utils/portalAccess';
+import API_BASE_URL from '../config/apiConfig';
 import ThemeSwitch from './ThemeSwitch';
 
 const LINKS = [
@@ -29,10 +31,27 @@ const Sidebar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
+  const [fraudesOuvertes, setFraudesOuvertes] = useState(0);
   const userRole = localStorage.getItem('userRole');
 
   useEffect(() => {
     setOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!canSee('anti-fraude')) return undefined;
+    const token = localStorage.getItem('token');
+    if (!token) return undefined;
+    let ignore = false;
+    axios.get(`${API_BASE_URL}/api/alertes-fraude`, {
+      headers: { 'x-auth-token': token },
+      params: { statut: 'ouverte' },
+    }).then((res) => {
+      if (!ignore) setFraudesOuvertes((res.data.alertes || []).length);
+    }).catch(() => {
+      if (!ignore) setFraudesOuvertes(0);
+    });
+    return () => { ignore = true; };
   }, [location.pathname]);
 
   const handleLogout = () => {
@@ -74,6 +93,9 @@ const Sidebar = () => {
               <NavLink key={item.key} to={item.to} className="nav-link" onClick={close}>
                 <FontAwesomeIcon icon={item.icon} />
                 <span>{item.label}</span>
+                {item.key === 'anti-fraude' && fraudesOuvertes > 0 && (
+                  <span className="nav-badge">{fraudesOuvertes}</span>
+                )}
               </NavLink>
             ))}
             {(userRole === 'admin' || canSee('materiel')) && (
