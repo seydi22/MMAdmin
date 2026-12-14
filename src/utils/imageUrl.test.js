@@ -13,6 +13,13 @@ describe('resolveImageUrl', () => {
       .toBe('/uploads/enseigne.jpg');
   });
 
+  it('rebases stored public upload URLs onto the page origin', () => {
+    expect(resolveImageUrl('http://82.151.70.92/uploads/enseigne.jpg', ''))
+      .toBe('/uploads/enseigne.jpg');
+    expect(resolveImageUrl('https://enrolement-marchand.moov-money.mr/uploads/enseigne.jpg', ''))
+      .toBe('/uploads/enseigne.jpg');
+  });
+
   it('preserves public URLs and empty values', () => {
     expect(resolveImageUrl('https://cdn.example.com/enseigne.jpg'))
       .toBe('https://cdn.example.com/enseigne.jpg');
