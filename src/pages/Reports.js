@@ -5,6 +5,7 @@ import API_BASE_URL from '../config/apiConfig';
 import MerchantsExport from '../components/MerchantsExport'; // Import MerchantsExport
 import SuiviExport from '../components/SuiviExport'; // Import SuiviExport
 import NearbyExport from '../components/NearbyExport'; // Import NearbyExport
+import PilotageExports from '../components/PilotageExports';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import './Dashboard.css';
@@ -124,8 +125,14 @@ const Reports = () => {
           <h1>Rapports</h1>
         </header>
 
-        {/* Merchant Export Card */}
         <div className="card">
+            <div className="card-body">
+                <PilotageExports />
+            </div>
+        </div>
+
+        {/* Merchant Export Card */}
+        <div className="card mt-4">
             <div className="card-body">
                 <MerchantsExport />
             </div>
