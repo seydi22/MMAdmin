@@ -2,24 +2,92 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
+import { FaDownload } from 'react-icons/fa';
 import API_BASE_URL from '../config/apiConfig';
-import './MerchantsExport.css';
 
 const REPORTS = [
-  { id: 'activite', label: 'Activité', hint: 'Enrôlements par jour, wilaya, moughataa et taille.' },
-  { id: 'delais', label: 'Délais', hint: 'Heures entre l’enrôlement, le SAM, le CAM, le PAM et la création.' },
-  { id: 'qualite', label: 'Qualité', hint: 'Motifs de rejet, taux par équipe, alertes anti-fraude ouvertes.' },
-  { id: 'livraison', label: 'À livrer', hint: 'Marchands créés dont le QR n’a pas encore été remis.' },
-  { id: 'terrain', label: 'Terrain', hint: 'Heures de tournée et enrôlements du jour.' },
-  { id: 'cps', label: 'Échecs CPS', hint: 'Créations Moov Money qui n’ont pas abouti.' },
+  {
+    id: 'activite',
+    file: 'Activite',
+    label: 'Activité',
+    sheets: 'Synthèse, jour, wilaya, détail',
+    hint: 'Combien de dossiers ont été ouverts, et où.',
+  },
+  {
+    id: 'delais',
+    file: 'Delais',
+    label: 'Délais',
+    sheets: 'Synthèse et une ligne par dossier',
+    hint: 'Heures entre l’enrôlement, le SAM, le CAM, le PAM et la création.',
+  },
+  {
+    id: 'qualite',
+    file: 'Qualite',
+    label: 'Qualité',
+    sheets: 'Motifs, équipes, anti-fraude',
+    hint: 'Rejets, taux par équipe et alertes encore ouvertes.',
+  },
+  {
+    id: 'livraison',
+    file: 'A_livrer',
+    label: 'À livrer',
+    sheets: 'File triée par ancienneté',
+    hint: 'Marchands créés dont le QR n’a pas été remis.',
+  },
+  {
+    id: 'terrain',
+    file: 'Terrain',
+    label: 'Terrain',
+    sheets: 'Une ligne par tournée',
+    hint: 'Heures de tournée et enrôlements du même jour.',
+  },
+  {
+    id: 'cps',
+    file: 'Echecs_CPS',
+    label: 'Échecs CPS',
+    sheets: 'Une ligne par échec',
+    hint: 'Créations Moov Money qui n’ont pas abouti.',
+  },
 ];
 
+const PRESETS = [
+  { id: '7', label: '7 jours' },
+  { id: '30', label: '30 jours' },
+  { id: 'month', label: 'Ce mois' },
+  { id: 'all', label: 'Tout' },
+];
+
+function startOfDay(value) {
+  const date = new Date(value);
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+
+function rangeFor(preset) {
+  if (preset === 'all') return { start: null, end: null };
+  const end = startOfDay(new Date());
+  const start = startOfDay(new Date());
+  if (preset === '7') start.setDate(start.getDate() - 6);
+  if (preset === '30') start.setDate(start.getDate() - 29);
+  if (preset === 'month') start.setDate(1);
+  return { start, end };
+}
+
 const PilotageExports = () => {
-  const [startDate, setStartDate] = useState(null);
-  const [endDate, setEndDate] = useState(null);
+  const initial = rangeFor('30');
+  const [preset, setPreset] = useState('30');
+  const [startDate, setStartDate] = useState(initial.start);
+  const [endDate, setEndDate] = useState(initial.end);
   const [loading, setLoading] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  const applyPreset = (id) => {
+    const range = rangeFor(id);
+    setPreset(id);
+    setStartDate(range.start);
+    setEndDate(range.end);
+  };
 
   const exportReport = async (report) => {
     setLoading(report.id);
@@ -46,56 +114,83 @@ const PilotageExports = () => {
       const blob = new Blob([response.data], { type: response.headers['content-type'] });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
-      const now = new Date();
+      const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
       link.href = url;
-      link.setAttribute('download', `export_${report.id}_${now.toISOString().slice(0, 10).replace(/-/g, '')}.xlsx`);
+      link.setAttribute('download', `PNAM_${report.file}_${stamp}.xlsx`);
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-      setSuccess(`${report.label} exporté.`);
+      setSuccess(`${report.label} est téléchargé.`);
     } catch (err) {
-      setError('Une erreur est survenue lors de l’exportation.');
+      setError('L’export n’a pas pu être préparé.');
     } finally {
       setLoading('');
     }
   };
 
   return (
-    <div className="export-container">
-      <h3 className="export-title">Pilotage</h3>
-      <p className="export-description">
-        Six lectures à partir des dossiers, des tournées et des alertes déjà enregistrés. Les dates filtrent la période d’enrôlement, ou le début de tournée pour le terrain.
-      </p>
-      <div className="filter-container">
-        <div className="form-group">
-          <label htmlFor="pilotage-start">Début</label>
-          <DatePicker id="pilotage-start" selected={startDate} onChange={setStartDate} dateFormat="yyyy-MM-dd" className="form-control" />
+    <div className="reports-pilotage">
+      <div className="reports-period">
+        <span className="reports-period-label">Période</span>
+        <div className="reports-chips">
+          {PRESETS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={preset === item.id ? 'is-active' : ''}
+              onClick={() => applyPreset(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
-        <div className="form-group">
-          <label htmlFor="pilotage-end">Fin</label>
-          <DatePicker id="pilotage-end" selected={endDate} onChange={setEndDate} dateFormat="yyyy-MM-dd" className="form-control" />
+        <div className="reports-dates">
+          <DatePicker
+            selected={startDate}
+            onChange={(date) => {
+              setPreset('custom');
+              setStartDate(date);
+            }}
+            dateFormat="dd/MM/yyyy"
+            placeholderText="Début"
+            className="form-control"
+            isClearable
+          />
+          <DatePicker
+            selected={endDate}
+            onChange={(date) => {
+              setPreset('custom');
+              setEndDate(date);
+            }}
+            dateFormat="dd/MM/yyyy"
+            placeholderText="Fin"
+            className="form-control"
+            isClearable
+          />
         </div>
       </div>
-      <div className="export-buttons">
+
+      <div className="reports-grid">
         {REPORTS.map((report) => (
-          <button
-            key={report.id}
-            type="button"
-            className="btn btn-primary"
-            title={report.hint}
-            disabled={Boolean(loading)}
-            onClick={() => exportReport(report)}
-          >
-            {loading === report.id ? 'Exportation...' : report.label}
-          </button>
+          <article key={report.id} className="report-card">
+            <p className="report-card-kicker">{report.sheets}</p>
+            <h3>{report.label}</h3>
+            <p>{report.hint}</p>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={Boolean(loading)}
+              onClick={() => exportReport(report)}
+            >
+              <FaDownload aria-hidden="true" />
+              {loading === report.id ? 'Préparation…' : 'Télécharger'}
+            </button>
+          </article>
         ))}
       </div>
-      <ul className="export-description">
-        {REPORTS.map((report) => <li key={report.id}>{report.label} : {report.hint}</li>)}
-      </ul>
-      {success && <div className="alert alert-success mt-3">{success}</div>}
-      {error && <div className="alert alert-danger mt-3">{error}</div>}
+      {success && <div className="alert alert-success">{success}</div>}
+      {error && <div className="alert alert-danger">{error}</div>}
     </div>
   );
 };

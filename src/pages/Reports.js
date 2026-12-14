@@ -122,17 +122,24 @@ const Reports = () => {
       <Sidebar />
       <main className="main-content">
         <header className="main-header">
-          <h1>Rapports</h1>
+          <div>
+            <h1>Rapports</h1>
+            <p className="reports-lead">
+              Une période, puis un fichier Excel avec une synthèse, des filtres et des totaux.
+            </p>
+          </div>
         </header>
 
-        <div className="card">
-            <div className="card-body">
-                <PilotageExports />
-            </div>
-        </div>
+        <section>
+          <h2 className="reports-section-title">Pilotage</h2>
+          <PilotageExports />
+        </section>
+
+        <section className="reports-files">
+          <h2 className="reports-section-title">Fichiers d’exploitation</h2>
 
         {/* Merchant Export Card */}
-        <div className="card mt-4">
+        <div className="card">
             <div className="card-body">
                 <MerchantsExport />
             </div>
@@ -233,6 +240,7 @@ const Reports = () => {
             </button>
           </div>
         </div>
+        </section>
       </main>
     </div>
   );

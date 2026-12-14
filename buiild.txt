@@ -1,0 +1,18 @@
+cd ~/pnambackeng
+git pull
+docker compose up -d --build --no-deps backend
+docker network connect pnam pnam-backend 2>/dev/null || true
+docker ps --filter name=pnam-backend --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+
+
+
+
+
+
+cd ~/MMAdmin
+git pull
+docker compose up -d --build
+docker network connect pnam pnam-backend 2>/dev/null || true
+docker network connect pnam moov-selampay-bridge 2>/dev/null || true
+curl -sI https://enrolement-marchand.moov-money.mr/login
+curl -s https://enrolement-marchand.moov-money.mr/api/health
