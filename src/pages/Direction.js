@@ -221,6 +221,11 @@ const Direction = () => {
               )}
             </section>
 
+            <ObjectifsBloc
+              objectifs={data.objectifs}
+              onRegler={localStorage.getItem('userRole') === 'admin' ? () => navigate('/settings?section=objectifs') : null}
+            />
+
             <section className="direction-section">
               <h2>PAM</h2>
               <p>Enrôlements, créations et livraisons de la période.</p>
@@ -245,6 +250,72 @@ function Kpi({ label, value }) {
       <span>{label}</span>
       <strong>{nombre(value)}</strong>
     </article>
+  );
+}
+
+function ObjectifsBloc({ objectifs, onRegler }) {
+  const cibles = objectifs?.cibles || {};
+  const fixe = [cibles.mois, cibles.semestre, cibles.annee].some((valeur) => Number.isInteger(valeur));
+  const periodes = objectifs?.periodes || {};
+  return (
+    <section className="direction-section">
+      <h2>Objectifs</h2>
+      <p>
+        {fixe
+          ? `Même cible pour chaque PAM, en marchands ${String(objectifs.indicateurLabel || '').toLowerCase()}. Le dernier chiffre est l’estimation de fin de période au rythme actuel.`
+          : 'Aucune cible n’est fixée. Elle se règle dans Paramètres.'}
+      </p>
+      {onRegler && (
+        <button type="button" className="direction-link" onClick={onRegler}>
+          Régler les objectifs
+        </button>
+      )}
+      {fixe && (
+        <div className="direction-table-wrap">
+          <table className="direction-table">
+            <thead>
+              <tr>
+                <th>PAM</th>
+                <th>Mois{periodes.mois ? ` · ${periodes.mois}` : ''}</th>
+                <th>6 mois{periodes.semestre ? ` · ${periodes.semestre}` : ''}</th>
+                <th>Année{periodes.annee ? ` · ${periodes.annee}` : ''}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(objectifs.pams || []).map((pam) => (
+                <tr key={pam.nom}>
+                  <th scope="row">{pam.nom}</th>
+                  <td><Cellule mesure={pam.mois} /></td>
+                  <td><Cellule mesure={pam.semestre} /></td>
+                  <td><Cellule mesure={pam.annee} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+const RYTHME = {
+  avance: 'En avance',
+  rythme: 'Dans le rythme',
+  retard: 'En retard',
+  atteint: 'Atteint',
+  depasse: 'Dépassé',
+};
+
+function Cellule({ mesure }) {
+  if (!mesure || !Number.isInteger(mesure.objectif)) return '—';
+  return (
+    <span className="objectif-cell">
+      <strong>{nombre(mesure.realise)} / {nombre(mesure.objectif)}</strong>
+      {!mesure.clos && Number.isInteger(mesure.projection) && (
+        <span>Fin ~ {nombre(mesure.projection)}</span>
+      )}
+      <span className={`rythme rythme-${mesure.statut}`}>{RYTHME[mesure.statut] || ''}</span>
+    </span>
   );
 }
 

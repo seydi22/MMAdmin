@@ -5,6 +5,7 @@ import { FaEye, FaEyeSlash } from 'react-icons/fa';
 import Sidebar from '../components/Sidebar';
 import ComptesBackoffice from './ComptesBackoffice';
 import ComptesLogistique from './ComptesLogistique';
+import ObjectifsSettings from '../components/ObjectifsSettings';
 import './Dashboard.css';
 import './Settings.css';
 
@@ -24,14 +25,15 @@ const sessionUser = () => {
     }
 };
 
-const SECTIONS = ['compte', 'application', 'backoffice', 'logistique'];
+const SECTIONS = ['compte', 'objectifs', 'application', 'backoffice', 'logistique'];
 
 const Settings = () => {
     const account = sessionUser();
     const isCentral = localStorage.getItem('userRole') === 'admin';
     const [searchParams, setSearchParams] = useSearchParams();
     const asked = searchParams.get('section');
-    const section = SECTIONS.includes(asked) && (isCentral || (asked !== 'backoffice' && asked !== 'logistique'))
+    const reservees = ['backoffice', 'logistique', 'objectifs'];
+    const section = SECTIONS.includes(asked) && (isCentral || !reservees.includes(asked))
         ? asked
         : 'compte';
     const openSection = (id) => setSearchParams(id === 'compte' ? {} : { section: id }, { replace: true });
@@ -198,7 +200,7 @@ const Settings = () => {
                         <h1>Paramètres</h1>
                         <p className="settings-lead">
                             {isCentral
-                                ? 'Le compte du portail, les comptes back-office, les comptes logistique et la version exigée sur le terrain.'
+                                ? 'Le compte du portail, les objectifs du mois, les comptes back-office, les comptes logistique et la version exigée sur le terrain.'
                                 : 'Le compte du back-office et la version exigée sur le terrain.'}
                         </p>
                     </div>
@@ -222,6 +224,16 @@ const Settings = () => {
                             <strong>Application terrain</strong>
                             <span>Version minimale et lien de mise à jour</span>
                         </button>
+                        {isCentral && (
+                            <button
+                                type="button"
+                                className={section === 'objectifs' ? 'is-active' : ''}
+                                onClick={() => openSection('objectifs')}
+                            >
+                                <strong>Objectifs</strong>
+                                <span>Même cible pour tous les PAM</span>
+                            </button>
+                        )}
                         {isCentral && (
                             <button
                                 type="button"
@@ -285,6 +297,16 @@ const Settings = () => {
                         <section className="settings-panel">
                             <h2>Comptes logistique</h2>
                             <ComptesLogistique />
+                        </section>
+                    )}
+
+                    {section === 'objectifs' && isCentral && (
+                        <section className="settings-panel">
+                            <h2>Objectifs du mois</h2>
+                            <p className="settings-hint">
+                                Trois chiffres, les mêmes pour chaque PAM : le mois, les six mois et l’année. La page Direction montre où en est chacun.
+                            </p>
+                            <ObjectifsSettings />
                         </section>
                     )}
 
