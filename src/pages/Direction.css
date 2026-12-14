@@ -1,3 +1,20 @@
+.direction-export {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+}
+
+.direction-export span {
+  color: #157347;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.direction-export .is-error {
+  color: #9b3b12;
+}
+
 .direction-section {
   margin-top: 1.25rem;
   padding: 1.1rem 1.15rem 1.15rem;
@@ -48,6 +65,22 @@
   color: #002f6c;
   font-size: 1.7rem;
   line-height: 1.1;
+}
+
+.kpi em {
+  font-style: normal;
+  color: var(--color-text-light);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.etapes-kpis {
+  margin-top: 0.35rem;
+}
+
+.pam-etapes-lead {
+  margin: 0.85rem 0 0.35rem;
+  color: var(--color-text-light);
 }
 
 .kpi-button {
@@ -168,16 +201,21 @@
   font-weight: 600;
 }
 
+.objectif-cell .rythme-avance,
+.objectif-cell .rythme-depasse,
 .rythme-avance,
 .rythme-depasse {
   color: #157347;
 }
 
+.objectif-cell .rythme-rythme,
+.objectif-cell .rythme-atteint,
 .rythme-rythme,
 .rythme-atteint {
   color: #0056a8;
 }
 
+.objectif-cell .rythme-retard,
 .rythme-retard {
   color: #9b3b12;
 }
@@ -221,6 +259,18 @@
   overflow-x: auto;
 }
 
+.couverture-table {
+  max-height: 28rem;
+  overflow: auto;
+}
+
+.couverture-table th:nth-child(2),
+.couverture-table td:nth-child(2),
+.couverture-table th:nth-child(3),
+.couverture-table td:nth-child(3) {
+  text-align: left;
+}
+
 .direction-table {
   width: 100%;
   border-collapse: collapse;
@@ -249,10 +299,68 @@
   font-weight: 600;
 }
 
+.direction-table tr.is-open th {
+  background: #f4f7fb;
+}
+
+.pam-open {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #002f6c;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pam-open:hover,
+.pam-open:focus-visible {
+  text-decoration: underline;
+}
+
+.pam-detail {
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.pam-detail-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.pam-detail-head h3 {
+  margin: 0;
+}
+
+.pam-detail-head .direction-link {
+  margin: 0;
+}
+
+.pam-detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+  margin-top: 0.75rem;
+}
+
+.pam-detail-grid h4 {
+  margin: 0 0 0.2rem;
+}
+
+.pam-detail-grid p {
+  margin-bottom: 0.4rem;
+  color: var(--color-text-light);
+}
+
 @media (max-width: 720px) {
   .funnel-row,
   .objectif-row,
-  .blocage-list button {
+  .blocage-list button,
+  .pam-detail-grid {
     grid-template-columns: 1fr;
   }
 
