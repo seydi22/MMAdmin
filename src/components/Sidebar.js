@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faFileAlt, faChartLine, faSignOutAlt, faStore, faCheckDouble, faCog, faMapMarkedAlt, faSitemap, faList, faGlobe, faClock, faUsers, faBarcode, faShieldHalved, faBars, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faFileAlt, faChartLine, faChartBar, faSignOutAlt, faStore, faCheckDouble, faCog, faMapMarkedAlt, faSitemap, faList, faGlobe, faClock, faUsers, faBarcode, faShieldHalved, faBars, faXmark } from '@fortawesome/free-solid-svg-icons';
 import './Sidebar.css';
 import logo from '../image/logo.png';
 import { canSee } from '../utils/portalAccess';
@@ -13,6 +13,7 @@ import ThemeSwitch from './ThemeSwitch';
 
 const LINKS = [
   { key: 'dashboard', to: '/', icon: faChartLine, label: 'Dashboard' },
+  { key: 'direction', to: '/direction', icon: faChartBar, label: 'Direction' },
   { key: 'parametres', to: '/settings', icon: faCog, label: 'Paramètres' },
   { key: 'organisation', to: '/organisation', icon: faSitemap, label: 'Organisation' },
   { key: 'referentiel-kyc', to: '/referentiel-kyc', icon: faList, label: 'Référentiel KYC' },
@@ -89,7 +90,7 @@ const Sidebar = () => {
           </NavLink>
         ) : (
           <>
-            {LINKS.filter((item) => canSee(item.key)).map((item) => (
+            {LINKS.filter((item) => item.key === 'direction' ? (canSee('direction') || canSee('dashboard')) : canSee(item.key)).map((item) => (
               <NavLink key={item.key} to={item.to} className="nav-link" onClick={close}>
                 <FontAwesomeIcon icon={item.icon} />
                 <span>{item.label}</span>

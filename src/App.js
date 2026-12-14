@@ -7,6 +7,7 @@ import PrivateRoute from './components/PrivateRoute';
 // Pages de l'application
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
+import Direction from './pages/Direction';
 import Merchants from './pages/Merchants';
 import MerchantDetail from './pages/MerchantDetail';
 import Reports from './pages/Reports';
@@ -87,6 +88,14 @@ const AppContent = () => {
         element={
           <PrivateRoute roleRequired="admin" habilitation="dashboard">
             <Dashboard />
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/direction"
+        element={
+          <PrivateRoute roleRequired="admin" habilitations={['dashboard', 'direction']}>
+            <Direction />
           </PrivateRoute>
         }
       />

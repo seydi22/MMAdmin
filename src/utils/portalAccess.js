@@ -16,6 +16,7 @@ export function voirDashboard(key) {
 
 export const PORTAL_MENU = [
   { key: 'dashboard', label: 'Dashboard', path: '/' },
+  { key: 'direction', label: 'Direction', path: '/direction' },
   { key: 'parametres', label: 'Paramètres', path: '/settings' },
   { key: 'organisation', label: 'Organisation', path: '/organisation' },
   { key: 'referentiel-kyc', label: 'Référentiel KYC', path: '/referentiel-kyc' },
