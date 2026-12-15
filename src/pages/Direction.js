@@ -647,8 +647,8 @@ function ObjectifsBloc({ objectifs, finPeriode, peutOuvrir, onOuvrirDossier, onR
       <h2>Objectifs</h2>
       <p>
         {fixe
-          ? `Même cible pour chaque PAM, en marchands ${String(objectifs.indicateurLabel || '').toLowerCase()}. Le dernier chiffre de la cible est l’estimation de fin de période. Mois d’avant reprend le même indicateur, et l’écart avec le mois en cours. Le taux de renvoi porte sur les dossiers enrôlés ce mois. En retard compte les dossiers qui attendent depuis plus de 24 heures. Le délai est la médiane, en jours, entre l’enrôlement et la création. Un clic sur le nom ouvre ces dossiers.`
-          : `Aucune cible n’est fixée. Mois d’avant compare quand même les marchands ${String(objectifs?.indicateurLabel || 'créés').toLowerCase()} du mois en cours à ceux du mois précédent. Le taux de renvoi porte sur les dossiers enrôlés ce mois. Un clic sur le nom ouvre les dossiers en retard et les créations les plus lentes.`}
+          ? `Même cible pour chaque PAM, en marchands ${String(objectifs.indicateurLabel || '').toLowerCase()}. Le dernier chiffre de la cible est l’estimation de fin de période. Mois d’avant reprend le mois précédent complet. À date égale compare les mêmes jours, ${phraseDateEgale(periodes)}. Le taux de renvoi porte sur les dossiers enrôlés ce mois. En retard compte les dossiers qui attendent depuis plus de 24 heures. Le délai est la médiane, en jours, entre l’enrôlement et la création. Un clic sur le nom ouvre ces dossiers.`
+          : `Aucune cible n’est fixée. Mois d’avant compare le mois en cours au mois précédent complet. À date égale compare les mêmes jours, ${phraseDateEgale(periodes)}. Le taux de renvoi porte sur les dossiers enrôlés ce mois. Un clic sur le nom ouvre les dossiers en retard et les créations les plus lentes.`}
       </p>
       {onRegler && (
         <button type="button" className="direction-link" onClick={onRegler}>
@@ -665,6 +665,7 @@ function ObjectifsBloc({ objectifs, finPeriode, peutOuvrir, onOuvrirDossier, onR
                 <th>PAM</th>
                 <th>Mois{periodes.mois ? ` · ${periodes.mois}` : ''}</th>
                 <th>Mois d’avant{periodes.precedent ? ` · ${periodes.precedent}` : ''}</th>
+                <th>À date égale{periodes.dateEgale?.actuel ? ` · ${periodes.dateEgale.actuel}` : ''}</th>
                 <th>6 mois{periodes.semestre ? ` · ${periodes.semestre}` : ''}</th>
                 <th>Année{periodes.annee ? ` · ${periodes.annee}` : ''}</th>
                 <th>Renvoyés{periodes.mois ? ` · ${periodes.mois}` : ''}</th>
@@ -688,6 +689,7 @@ function ObjectifsBloc({ objectifs, finPeriode, peutOuvrir, onOuvrirDossier, onR
                   </th>
                   <td><Cellule mesure={pam.mois} /></td>
                   <td><Comparaison actuel={pam.mois ? pam.mois.realise : 0} precedent={pam.precedent} /></td>
+                  <td><DateEgale valeur={pam.dateEgale} avant={periodes.dateEgale?.avant} /></td>
                   <td><Cellule mesure={pam.semestre} /></td>
                   <td><Cellule mesure={pam.annee} /></td>
                   <td><Renvois qualite={pam.qualite} /></td>
@@ -837,14 +839,40 @@ function Alertes({ nombreAlertes }) {
   );
 }
 
+function phraseDateEgale(periodes) {
+  const fenetre = periodes?.dateEgale;
+  if (!fenetre?.actuel || !fenetre?.avant) return 'le jour atteint ce mois et le même jour du mois d’avant';
+  return `le ${fenetre.actuel} et le ${fenetre.avant}`;
+}
+
+function signeEcart(delta) {
+  if (delta > 0) return { classe: 'rythme-avance', signe: '+' };
+  if (delta < 0) return { classe: 'rythme-retard', signe: '−' };
+  return { classe: '', signe: '' };
+}
+
 function Comparaison({ actuel, precedent }) {
   const avant = precedent || 0;
   const delta = (actuel || 0) - avant;
-  const classe = delta > 0 ? 'rythme-avance' : delta < 0 ? 'rythme-retard' : '';
-  const signe = delta > 0 ? '+' : delta < 0 ? '−' : '';
+  const { classe, signe } = signeEcart(delta);
   return (
     <span className="objectif-cell">
       <strong>{nombre(avant)}</strong>
+      <span className={classe}>{signe}{nombre(Math.abs(delta))}</span>
+    </span>
+  );
+}
+
+function DateEgale({ valeur, avant }) {
+  const ligne = valeur || {};
+  const actuel = ligne.realise || 0;
+  const precedent = ligne.avant || 0;
+  const delta = Number.isFinite(ligne.ecart) ? ligne.ecart : actuel - precedent;
+  const { classe, signe } = signeEcart(delta);
+  return (
+    <span className="objectif-cell">
+      <strong>{nombre(actuel)}</strong>
+      <span>{nombre(precedent)}{avant ? ` au ${avant}` : ''}</span>
       <span className={classe}>{signe}{nombre(Math.abs(delta))}</span>
     </span>
   );
@@ -862,17 +890,28 @@ function Reseau({ reseau, periodes }) {
       <p>Total des {nombre(reseau.pam)} PAM actifs. La cible du réseau est la cible d’un PAM, multipliée par leur nombre.</p>
       <div className="direction-kpis">
         {cartes.map((carte) => (
-          <ReseauCarte key={carte.id} titre={carte.titre} periode={carte.periode} mesure={reseau[carte.id]} pam={reseau.pam} />
+          <ReseauCarte
+            key={carte.id}
+            titre={carte.titre}
+            periode={carte.periode}
+            mesure={reseau[carte.id]}
+            pam={reseau.pam}
+            dateEgale={carte.id === 'mois' ? reseau.dateEgale : null}
+            fenetre={carte.id === 'mois' ? periodes.dateEgale : null}
+          />
         ))}
       </div>
     </div>
   );
 }
 
-function ReseauCarte({ titre, periode, mesure, pam }) {
+function ReseauCarte({ titre, periode, mesure, pam, dateEgale, fenetre }) {
   const valeur = mesure || {};
   const cible = Number.isInteger(valeur.objectif);
   const unitaire = cible && pam ? valeur.objectif / pam : null;
+  const comparaison = dateEgale || null;
+  const delta = comparaison ? (Number.isFinite(comparaison.ecart) ? comparaison.ecart : 0) : 0;
+  const { classe, signe } = signeEcart(delta);
   return (
     <article className="kpi">
       <span>{titre}{periode ? ` · ${periode}` : ''}</span>
@@ -881,6 +920,15 @@ function ReseauCarte({ titre, periode, mesure, pam }) {
       {cible && valeur.reste > 0 && <em>Écart {nombre(valeur.reste)}</em>}
       {cible && !valeur.clos && Number.isInteger(valeur.projection) && <em>Fin ~ {nombre(valeur.projection)}</em>}
       {cible && valeur.statut && <em className={`rythme rythme-${valeur.statut}`}>{RYTHME[valeur.statut] || ''}</em>}
+      {comparaison && fenetre && (
+        <em>
+          {nombre(comparaison.realise)} au {fenetre.actuel}
+          {' · '}
+          {nombre(comparaison.avant)} au {fenetre.avant}
+          {' · '}
+          <span className={classe}>{signe}{nombre(Math.abs(delta))}</span>
+        </em>
+      )}
     </article>
   );
 }

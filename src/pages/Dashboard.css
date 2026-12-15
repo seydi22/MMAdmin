@@ -61,7 +61,8 @@
   gap: 0.75rem;
 }
 
-.morning-grid button.is-active {
+.morning-grid > button.is-active,
+.morning-steps button.is-active {
   border-color: var(--color-secondary);
   box-shadow: inset 0 0 0 1px var(--color-secondary);
 }
@@ -70,7 +71,7 @@
   margin-top: 0.85rem;
 }
 
-.morning-grid button {
+.morning-grid > button {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -86,12 +87,97 @@
   box-shadow: var(--shadow-sm);
 }
 
+.morning-block {
+  margin-top: 0.85rem;
+}
+
+.morning-pam-list,
+.morning-quiet {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.morning-pam-list button,
+.morning-quiet li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: #fff;
+  text-align: left;
+  font: inherit;
+}
+
+.morning-pam-list button {
+  cursor: pointer;
+}
+
+.morning-pam-list button.is-active {
+  border-color: var(--color-secondary);
+  box-shadow: inset 0 0 0 1px var(--color-secondary);
+}
+
+.morning-pam-list strong,
+.morning-quiet strong {
+  color: #002f6c;
+  font-size: 1rem;
+}
+
+.morning-pam-list em.is-down {
+  color: #9b3b12;
+}
+
+.morning-pam-list span,
+.morning-pam-list em,
+.morning-quiet span,
+.morning-quiet em {
+  color: var(--color-text-light);
+  font-size: 0.86rem;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.morning-steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin-top: 0.45rem;
+}
+
+.morning-steps button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #fff;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
 .morning-grid span,
 .morning-grid em {
   color: var(--color-text-light);
   font-size: 0.86rem;
   font-style: normal;
   font-weight: 600;
+}
+
+.morning-grid em.date-egale {
+  font-size: 0.78rem;
+  line-height: 1.35;
 }
 
 .morning-grid em .is-up {
@@ -105,6 +191,19 @@
 .morning-grid strong {
   color: #002f6c;
   font-size: 1.55rem;
+  line-height: 1.1;
+}
+
+.morning-steps button span {
+  color: var(--color-text-light);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.morning-steps button strong {
+  color: #002f6c;
+  font-size: 0.95rem;
   line-height: 1.1;
 }
 

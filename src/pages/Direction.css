@@ -89,6 +89,14 @@
   color: #9b3b12;
 }
 
+.kpi em .rythme-avance {
+  color: #157347;
+}
+
+.kpi em .rythme-retard {
+  color: #9b3b12;
+}
+
 .reseau {
   margin-bottom: 1rem;
 }

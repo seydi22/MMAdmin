@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -180,6 +180,14 @@ function nombrePoint(value) {
   return new Intl.NumberFormat('fr-FR').format(value || 0);
 }
 
+const RETARDS_MATIN = [
+  { id: 'sam', label: 'SAM', titre: 'Validation SAM' },
+  { id: 'cam', label: 'CAM', titre: 'Validation CAM' },
+  { id: 'pam', label: 'PAM', titre: 'Validation PAM' },
+  { id: 'cps', label: 'CPS', titre: 'Échec Moov Money' },
+  { id: 'livraison', label: 'Livraison', titre: 'QR non remis' },
+];
+
 function PointDuMatin({ onOpen, peutOuvrir, onDossier }) {
   const [point, setPoint] = useState(null);
   const [erreur, setErreur] = useState('');
@@ -187,6 +195,33 @@ function PointDuMatin({ onOpen, peutOuvrir, onDossier }) {
   const [hierListe, setHierListe] = useState(null);
   const [hierChargement, setHierChargement] = useState(false);
   const [hierErreur, setHierErreur] = useState('');
+  const [retardOuvert, setRetardOuvert] = useState('');
+  const [retardListe, setRetardListe] = useState(null);
+  const [retardChargement, setRetardChargement] = useState(false);
+  const [retardErreur, setRetardErreur] = useState('');
+  const demandeRetard = useRef(0);
+  const [pamOuvert, setPamOuvert] = useState('');
+  const [pamOrigine, setPamOrigine] = useState('');
+  const [pamListe, setPamListe] = useState(null);
+  const [pamChargement, setPamChargement] = useState(false);
+  const [pamErreur, setPamErreur] = useState('');
+  const demandePam = useRef(0);
+  const [equipesOuvertes, setEquipesOuvertes] = useState(false);
+  const [moughataasOuvertes, setMoughataasOuvertes] = useState(false);
+  const [wilayasOuvertes, setWilayasOuvertes] = useState(false);
+  const [renvoisOuverts, setRenvoisOuverts] = useState(false);
+  const [alertesOuvertes, setAlertesOuvertes] = useState(false);
+  const [delaiOuvert, setDelaiOuvert] = useState(false);
+  const [etapeDelai, setEtapeDelai] = useState('');
+  const [etapeListe, setEtapeListe] = useState(null);
+  const [etapeChargement, setEtapeChargement] = useState(false);
+  const [etapeErreur, setEtapeErreur] = useState('');
+  const demandeEtape = useRef(0);
+  const [samOuvert, setSamOuvert] = useState(false);
+  const [samListe, setSamListe] = useState(null);
+  const [samChargement, setSamChargement] = useState(false);
+  const [samErreur, setSamErreur] = useState('');
+  const demandeSam = useRef(0);
 
   useEffect(() => {
     let ignore = false;
@@ -231,9 +266,143 @@ function PointDuMatin({ onOpen, peutOuvrir, onDossier }) {
     }
   };
 
+  const choisirRetard = async (etape) => {
+    if (retardOuvert === etape) {
+      demandeRetard.current += 1;
+      setRetardOuvert('');
+      setRetardListe(null);
+      setRetardErreur('');
+      setRetardChargement(false);
+      return;
+    }
+    const ticket = demandeRetard.current + 1;
+    demandeRetard.current = ticket;
+    setRetardOuvert(etape);
+    setRetardListe(null);
+    setRetardChargement(true);
+    setRetardErreur('');
+    try {
+      const token = localStorage.getItem('token');
+      const res = await axios.get(`${API_BASE_URL}/api/direction/retard/${etape}`, {
+        headers: { 'x-auth-token': token },
+      });
+      if (demandeRetard.current !== ticket) return;
+      setRetardListe(res.data);
+    } catch (err) {
+      if (demandeRetard.current !== ticket) return;
+      setRetardErreur(err.response?.data?.msg || 'Les dossiers en attente n’ont pas pu être chargés.');
+    } finally {
+      if (demandeRetard.current === ticket) setRetardChargement(false);
+    }
+  };
+
+  const choisirPam = async (id, origine) => {
+    if (pamOuvert === id) {
+      demandePam.current += 1;
+      setPamOuvert('');
+      setPamOrigine('');
+      setPamListe(null);
+      setPamErreur('');
+      setPamChargement(false);
+      return;
+    }
+    const ticket = demandePam.current + 1;
+    demandePam.current = ticket;
+    setPamOuvert(id);
+    setPamOrigine(origine);
+    setPamListe(null);
+    setPamChargement(true);
+    setPamErreur('');
+    try {
+      const token = localStorage.getItem('token');
+      const res = await axios.get(`${API_BASE_URL}/api/direction/pam/${id}`, {
+        headers: { 'x-auth-token': token },
+      });
+      if (demandePam.current !== ticket) return;
+      setPamListe(res.data);
+    } catch (err) {
+      if (demandePam.current !== ticket) return;
+      setPamErreur(err.response?.data?.msg || 'Les dossiers de ce PAM n’ont pas pu être chargés.');
+    } finally {
+      if (demandePam.current === ticket) setPamChargement(false);
+    }
+  };
+
+  const choisirEtapeDelai = async (id) => {
+    if (etapeDelai === id) {
+      demandeEtape.current += 1;
+      setEtapeDelai('');
+      setEtapeListe(null);
+      setEtapeErreur('');
+      setEtapeChargement(false);
+      return;
+    }
+    const ticket = demandeEtape.current + 1;
+    demandeEtape.current = ticket;
+    setEtapeDelai(id);
+    setEtapeListe(null);
+    setEtapeChargement(true);
+    setEtapeErreur('');
+    try {
+      const token = localStorage.getItem('token');
+      const res = await axios.get(`${API_BASE_URL}/api/direction/etape/${id}`, {
+        headers: { 'x-auth-token': token },
+      });
+      if (demandeEtape.current !== ticket) return;
+      setEtapeListe(res.data);
+    } catch (err) {
+      if (demandeEtape.current !== ticket) return;
+      setEtapeErreur(err.response?.data?.msg || 'Les dossiers de cette étape n’ont pas pu être chargés.');
+    } finally {
+      if (demandeEtape.current === ticket) setEtapeChargement(false);
+    }
+  };
+
+  const choisirSam = async (id) => {
+    if (samOuvert) {
+      demandeSam.current += 1;
+      setSamOuvert(false);
+      setSamListe(null);
+      setSamErreur('');
+      setSamChargement(false);
+      return;
+    }
+    const ticket = demandeSam.current + 1;
+    demandeSam.current = ticket;
+    setSamOuvert(true);
+    setSamListe(null);
+    setSamChargement(true);
+    setSamErreur('');
+    try {
+      const token = localStorage.getItem('token');
+      const res = await axios.get(`${API_BASE_URL}/api/direction/sam/${id}`, {
+        headers: { 'x-auth-token': token },
+      });
+      if (demandeSam.current !== ticket) return;
+      setSamListe(res.data);
+    } catch (err) {
+      if (demandeSam.current !== ticket) return;
+      setSamErreur(err.response?.data?.msg || 'Les dossiers de ce SAM n’ont pas pu être chargés.');
+    } finally {
+      if (demandeSam.current === ticket) setSamChargement(false);
+    }
+  };
+
   const reseau = point?.reseau || {};
   const cible = Number.isInteger(reseau.objectif);
   const sam = point?.sam;
+  const retards = point?.retards || {};
+  const pamsRetard = Array.isArray(point?.pamsRetard) ? point.pamsRetard : null;
+  const pamsBaisse = Array.isArray(point?.pamsBaisse) ? point.pamsBaisse : null;
+  const fenetreEgale = reseau.dateEgale;
+  const equipesVides = point?.equipesVides || { total: 0, lignes: [] };
+  const moughataasVides = point?.moughataasVides || { total: 0, vides: 0, lignes: [] };
+  const wilayas = point?.wilayas || { total: 0, premiere: null, lignes: [] };
+  const production = point?.production || {};
+  const renvois = point?.renvois || { renvoyes: 0, taux: null, total: 0, pams: [] };
+  const alertesMatin = point?.alertes || { total: 0, comptes: 0, pams: [] };
+  const delai = point?.delai || { creation: {}, etapes: [] };
+  const entonnoir = point?.entonnoir;
   const hierCartes = [
     { id: 'enroles', label: 'Enrôlés', vide: 'Aucun enrôlement hier.' },
     { id: 'crees', label: 'Créés', vide: 'Aucune création hier.' },
@@ -249,28 +418,461 @@ function PointDuMatin({ onOpen, peutOuvrir, onDossier }) {
       {erreur && <p className="delay-empty">{erreur}</p>}
       {!point && !erreur && <p className="delay-empty">Chargement…</p>}
       {point && (
+        <section className="morning-block">
+          <h3 className="morning-hier">Ce mois</h3>
+          <div className="morning-grid">
+            {[
+              ['enroles', 'Enrôlés'],
+              ['validesTerrain', 'Validés terrain'],
+              ['crees', 'Créés'],
+              ['livres', 'Livrés'],
+            ].map(([id, label]) => (
+              <button key={id} type="button" onClick={onOpen}>
+                <span>{label}</span>
+                <strong>{nombrePoint(production[id])}</strong>
+                <em>ce mois</em>
+              </button>
+            ))}
+          </div>
+          {entonnoir && (
+            <p className="delay-empty">
+              {(entonnoir.etapes || []).map((etape) => (
+                `${etape.label} ${nombrePoint(etape.passes)}${etape.part === null || etape.part === undefined ? '' : ` · ${nombrePoint(etape.part)} % ${etape.detail}`}`
+              )).join(' · ')}
+              {entonnoir.ecart ? ` ${entonnoir.ecart}` : ''}
+            </p>
+          )}
+        </section>
+      )}
+      {point && (
         <div className="morning-grid">
           <button type="button" onClick={onOpen}>
             <span>Réseau{reseau.label ? ` · ${reseau.label}` : ''}</span>
             <strong>{cible ? `${nombrePoint(reseau.realise)} / ${nombrePoint(reseau.objectif)}` : nombrePoint(reseau.realise)}</strong>
             <em>{cible ? (RYTHME_POINT[reseau.statut] || '') : (reseau.indicateur || '')}</em>
+            <DateEgaleReseau dateEgale={reseau.dateEgale} />
           </button>
+          <HorizonMatin titre="6 mois" horizon={reseau.semestre} onOpen={onOpen} />
+          <HorizonMatin titre="Année" horizon={reseau.annee} onOpen={onOpen} />
           <button type="button" onClick={onOpen}>
             <span>En attente + de 24 h</span>
             <strong>{nombrePoint(point.blocages)}</strong>
             <em>dossiers</em>
           </button>
-          <button type="button" onClick={onOpen}>
+          <button
+            type="button"
+            className={delaiOuvert ? 'is-active' : ''}
+            aria-pressed={delaiOuvert}
+            onClick={() => {
+              setDelaiOuvert((ouvert) => !ouvert);
+              demandeEtape.current += 1;
+              setEtapeDelai('');
+              setEtapeListe(null);
+              setEtapeErreur('');
+              setEtapeChargement(false);
+            }}
+          >
+            <span>Délai de création{delai.label ? ` · ${delai.label}` : ''}</span>
+            <strong>{delai.creation && Number.isFinite(delai.creation.jours) ? `${nombrePoint(delai.creation.jours)} j` : '—'}</strong>
+            <em>{nombrePoint(delai.creation && delai.creation.dossiers)} dossiers</em>
+          </button>
+          <button
+            type="button"
+            className={equipesOuvertes ? 'is-active' : ''}
+            aria-pressed={equipesOuvertes}
+            onClick={() => setEquipesOuvertes((ouvert) => !ouvert)}
+          >
             <span>Équipes sans enrôlement</span>
             <strong>{nombrePoint(point.equipes)}</strong>
             <em>ce mois</em>
           </button>
-          <button type="button" onClick={onOpen}>
+          <button
+            type="button"
+            className={moughataasOuvertes ? 'is-active' : ''}
+            aria-pressed={moughataasOuvertes}
+            onClick={() => setMoughataasOuvertes((ouvert) => !ouvert)}
+          >
+            <span>Moughataas sans enrôlement</span>
+            <strong>{nombrePoint(point.moughataas)}</strong>
+            <em>ce mois</em>
+          </button>
+          <button
+            type="button"
+            className={wilayasOuvertes ? 'is-active' : ''}
+            aria-pressed={wilayasOuvertes}
+            onClick={() => setWilayasOuvertes((ouvert) => !ouvert)}
+          >
+            <span>Wilaya la plus active</span>
+            <strong>{wilayas.premiere ? wilayas.premiere.nom : '—'}</strong>
+            <em>{wilayas.premiere ? `${nombrePoint(wilayas.premiere.enroles)} enrôlés` : 'Aucune wilaya ce mois'}</em>
+          </button>
+          <button
+            type="button"
+            className={samOuvert ? 'is-active' : ''}
+            aria-pressed={samOuvert}
+            onClick={() => (sam && sam.id ? choisirSam(sam.id) : onOpen())}
+          >
             <span>SAM le plus lent</span>
             <strong>{sam ? `${nombrePoint(sam.jours)} j` : '—'}</strong>
             <em>{sam ? sam.nom : 'Aucune validation ce mois'}</em>
           </button>
+          <button
+            type="button"
+            className={renvoisOuverts ? 'is-active' : ''}
+            aria-pressed={renvoisOuverts}
+            onClick={() => setRenvoisOuverts((ouvert) => !ouvert)}
+          >
+            <span>Renvoyés</span>
+            <strong>{nombrePoint(renvois.renvoyes)}</strong>
+            <em>
+              {renvois.taux === null || renvois.taux === undefined ? '—' : (
+                <span className={renvois.taux >= 20 ? 'is-down' : ''}>{nombrePoint(renvois.taux)} %</span>
+              )}
+            </em>
+          </button>
+          <button
+            type="button"
+            className={alertesOuvertes ? 'is-active' : ''}
+            aria-pressed={alertesOuvertes}
+            onClick={() => setAlertesOuvertes((ouvert) => !ouvert)}
+          >
+            <span>Anti-fraude</span>
+            <strong>{nombrePoint(alertesMatin.total)}</strong>
+            <em>alertes ouvertes</em>
+          </button>
         </div>
+      )}
+      {point && renvoisOuverts && (
+        <section className="morning-block">
+          <h3 className="morning-hier">Renvoyés</h3>
+          {renvois.total === 0 ? (
+            <p className="delay-empty">Aucun renvoi ce mois.</p>
+          ) : (
+            <>
+              {renvois.total > (renvois.pams || []).length && (
+                <p className="delay-empty">
+                  {nombrePoint(renvois.pams.length)} PAM, sur {nombrePoint(renvois.total)}.
+                </p>
+              )}
+              <ul className="morning-pam-list">
+                {(renvois.pams || []).map((pam) => (
+                  <li key={pam.id}>
+                    <button
+                      type="button"
+                      className={pamOuvert === pam.id && pamOrigine === 'renvoi' ? 'is-active' : ''}
+                      aria-pressed={pamOuvert === pam.id && pamOrigine === 'renvoi'}
+                      onClick={() => choisirPam(pam.id, 'renvoi')}
+                    >
+                      <strong>{pam.nom}</strong>
+                      <span>{nombrePoint(pam.renvoyes)} / {nombrePoint(pam.enroles)}</span>
+                      <em className={pam.taux >= 20 ? 'is-down' : ''}>{pam.taux === null ? '—' : `${nombrePoint(pam.taux)} %`}</em>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {pamOuvert && pamOrigine === 'renvoi' && (
+            <DetailPam
+              chargement={pamChargement}
+              erreur={pamErreur}
+              liste={pamListe}
+              peutOuvrir={peutOuvrir}
+              onDossier={onDossier}
+            />
+          )}
+        </section>
+      )}
+      {point && alertesOuvertes && (
+        <section className="morning-block">
+          <h3 className="morning-hier">Anti-fraude</h3>
+          {alertesMatin.total === 0 ? (
+            <p className="delay-empty">Aucune alerte anti-fraude ouverte.</p>
+          ) : (
+            <>
+              {alertesMatin.comptes > (alertesMatin.pams || []).length && (
+                <p className="delay-empty">
+                  {nombrePoint(alertesMatin.pams.length)} PAM, sur {nombrePoint(alertesMatin.comptes)}.
+                </p>
+              )}
+              <ul className="morning-quiet">
+                {(alertesMatin.pams || []).map((pam) => (
+                  <li key={pam.id}>
+                    <strong>{pam.nom}</strong>
+                    <em>{nombrePoint(pam.alertes)} alerte{pam.alertes > 1 ? 's' : ''} ouverte{pam.alertes > 1 ? 's' : ''}</em>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
+      {point && delaiOuvert && (
+        <section className="morning-block">
+          <h3 className="morning-hier">Délai par étape{delai.label ? ` · ${delai.label}` : ''}</h3>
+          <div className="morning-steps">
+            {(delai.etapes || []).map((etape) => (
+              <button
+                key={etape.id}
+                type="button"
+                className={etapeDelai === etape.id ? 'is-active' : ''}
+                aria-pressed={etapeDelai === etape.id}
+                onClick={() => choisirEtapeDelai(etape.id)}
+              >
+                <span>{etape.label}</span>
+                <strong>{Number.isFinite(etape.jours) ? `${nombrePoint(etape.jours)} j` : '—'}</strong>
+              </button>
+            ))}
+          </div>
+          {etapeDelai && (
+            <div className="morning-hier-list">
+              <h3 className="morning-hier">{(etapeListe && etapeListe.label) || (delai.etapes || []).find((etape) => etape.id === etapeDelai)?.label}</h3>
+              {etapeChargement && <p className="delay-empty">Chargement…</p>}
+              {etapeErreur && <p className="delay-empty">{etapeErreur}</p>}
+              {etapeListe && (
+                <DossiersJours
+                  total={etapeListe.total || 0}
+                  dossiers={etapeListe.dossiers || []}
+                  vide="Aucun dossier créé ce mois n’a franchi cette étape."
+                  peutOuvrir={peutOuvrir}
+                  onDossier={onDossier}
+                />
+              )}
+            </div>
+          )}
+        </section>
+      )}
+      {pamsRetard && (
+        <section className="morning-block">
+          <h3 className="morning-hier">
+            PAM en retard
+            {reseau.label ? ` · ${reseau.label}` : ''}
+            {reseau.indicateur ? ` · ${reseau.indicateur}` : ''}
+          </h3>
+          {pamsRetard.length === 0 ? (
+            <p className="delay-empty">Aucun PAM en retard ce mois.</p>
+          ) : (
+            <ul className="morning-pam-list">
+              {pamsRetard.map((pam) => (
+                <li key={pam.id}>
+                  <button
+                    type="button"
+                    className={pamOuvert === pam.id && pamOrigine === 'retard' ? 'is-active' : ''}
+                    aria-pressed={pamOuvert === pam.id && pamOrigine === 'retard'}
+                    onClick={() => choisirPam(pam.id, 'retard')}
+                  >
+                    <strong>{pam.nom}</strong>
+                    <span>{nombrePoint(pam.realise)} / {nombrePoint(pam.objectif)}</span>
+                    <em>écart {nombrePoint(pam.reste)}</em>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {pamOuvert && pamOrigine === 'retard' && (
+            <DetailPam
+              chargement={pamChargement}
+              erreur={pamErreur}
+              liste={pamListe}
+              peutOuvrir={peutOuvrir}
+              onDossier={onDossier}
+            />
+          )}
+        </section>
+      )}
+      {pamsBaisse && (
+        <section className="morning-block">
+          <h3 className="morning-hier">
+            PAM en baisse à date égale
+            {fenetreEgale ? ` · ${fenetreEgale.actuel} / ${fenetreEgale.precedent}` : ''}
+          </h3>
+          {pamsBaisse.length === 0 ? (
+            <p className="delay-empty">Aucun PAM en baisse à date égale.</p>
+          ) : (
+            <ul className="morning-pam-list">
+              {pamsBaisse.map((pam) => (
+                <li key={pam.id}>
+                  <button
+                    type="button"
+                    className={pamOuvert === pam.id && pamOrigine === 'baisse' ? 'is-active' : ''}
+                    aria-pressed={pamOuvert === pam.id && pamOrigine === 'baisse'}
+                    onClick={() => choisirPam(pam.id, 'baisse')}
+                  >
+                    <strong>{pam.nom}</strong>
+                    <span>{nombrePoint(pam.realise)} au {fenetreEgale ? fenetreEgale.actuel : 'ce mois'}</span>
+                    <span>{nombrePoint(pam.avant)} au {fenetreEgale ? fenetreEgale.precedent : 'mois d’avant'}</span>
+                    <em className="is-down">−{nombrePoint(Math.abs(pam.ecart))}</em>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {pamOuvert && pamOrigine === 'baisse' && (
+            <DetailPam
+              chargement={pamChargement}
+              erreur={pamErreur}
+              liste={pamListe}
+              peutOuvrir={peutOuvrir}
+              onDossier={onDossier}
+            />
+          )}
+        </section>
+      )}
+      {point && (
+        <div className="morning-steps" role="group" aria-label="Dossiers en attente par étape">
+          {RETARDS_MATIN.map((etape) => (
+            <button
+              key={etape.id}
+              type="button"
+              className={retardOuvert === etape.id ? 'is-active' : ''}
+              aria-pressed={retardOuvert === etape.id}
+              title={etape.titre}
+              onClick={() => choisirRetard(etape.id)}
+            >
+              <span>{etape.label}</span>
+              <strong>{nombrePoint(retards[etape.id])}</strong>
+            </button>
+          ))}
+        </div>
+      )}
+      {point && retardOuvert && (
+        <div className="morning-hier-list">
+          <h3 className="morning-hier">
+            {(retardListe && retardListe.label) || RETARDS_MATIN.find((etape) => etape.id === retardOuvert)?.titre}
+          </h3>
+          {retardChargement && <p className="delay-empty">Chargement…</p>}
+          {retardErreur && <p className="delay-empty">{retardErreur}</p>}
+          {retardListe && retardListe.total === 0 && (
+            <p className="delay-empty">Aucun dossier en attente depuis plus de 24 heures à cette étape.</p>
+          )}
+          {retardListe && retardListe.total > (retardListe.dossiers || []).length && (
+            <p className="delay-empty">
+              {nombrePoint(retardListe.dossiers.length)} dossiers les plus en retard, sur {nombrePoint(retardListe.total)}.
+            </p>
+          )}
+          {retardListe && (retardListe.dossiers || []).length > 0 && (
+            <ul className="delay-list">
+              {retardListe.dossiers.map((dossier) => (
+                <li key={dossier.id}>
+                  <button type="button" disabled={!peutOuvrir} onClick={() => peutOuvrir && onDossier(dossier.id)}>
+                    <strong>{dossier.nom}</strong>
+                    <span>
+                      {dossier.lieu || 'Lieu non renseigné'}
+                      {dossier.pam ? ` · ${dossier.pam}` : ''}
+                    </span>
+                    <em>depuis {nombrePoint(dossier.heures)} h</em>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {point && moughataasOuvertes && (
+        <section className="morning-block">
+          <h3 className="morning-hier">Moughataas sans enrôlement</h3>
+          {moughataasVides.total === 0 ? (
+            <p className="delay-empty">Le référentiel géographique ne contient aucune moughataa.</p>
+          ) : moughataasVides.vides === 0 ? (
+            <p className="delay-empty">Chaque moughataa a au moins un enrôlement ce mois.</p>
+          ) : (
+            <>
+              {moughataasVides.vides > (moughataasVides.lignes || []).length && (
+                <p className="delay-empty">
+                  {nombrePoint(moughataasVides.lignes.length)} moughataas, sur {nombrePoint(moughataasVides.vides)}.
+                </p>
+              )}
+              <ul className="morning-quiet">
+                {(moughataasVides.lignes || []).map((ligne) => (
+                  <li key={`${ligne.wilaya}-${ligne.moughataa}`}>
+                    <strong>{ligne.moughataa}</strong>
+                    <span>{ligne.wilaya}</span>
+                    <em>{ligne.pam || 'Aucun PAM'}</em>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
+      {point && wilayasOuvertes && (
+        <section className="morning-block">
+          <h3 className="morning-hier">Wilayas</h3>
+          {wilayas.total === 0 ? (
+            <p className="delay-empty">Aucune wilaya ce mois.</p>
+          ) : (
+            <>
+              {wilayas.total > (wilayas.lignes || []).length && (
+                <p className="delay-empty">
+                  {nombrePoint(wilayas.lignes.length)} wilayas, sur {nombrePoint(wilayas.total)}.
+                </p>
+              )}
+              <ul className="morning-quiet">
+                {(wilayas.lignes || []).map((ligne) => (
+                  <li key={ligne.nom}>
+                    <strong>{ligne.nom}</strong>
+                    <span>{nombrePoint(ligne.enroles)} enrôlés · {nombrePoint(ligne.crees)} créés · {nombrePoint(ligne.livres)} livrés</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
+      {point && equipesOuvertes && (
+        <section className="morning-block">
+          <h3 className="morning-hier">Équipes sans enrôlement</h3>
+          {equipesVides.total === 0 ? (
+            <p className="delay-empty">Aucune équipe active sans enrôlement ce mois.</p>
+          ) : (
+            <>
+              {equipesVides.total > (equipesVides.lignes || []).length && (
+                <p className="delay-empty">
+                  {nombrePoint(equipesVides.lignes.length)} équipes, sur {nombrePoint(equipesVides.total)}.
+                </p>
+              )}
+              <ul className="morning-quiet">
+                {(equipesVides.lignes || []).map((equipe) => (
+                  <li key={equipe.id}>
+                    <strong>{equipe.equipe}</strong>
+                    <span>{equipe.commune || 'Commune non renseignée'}</span>
+                    <em>{equipe.sam} · {equipe.pam}</em>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
+      {point && samOuvert && (
+        <section className="morning-block">
+          <h3 className="morning-hier">
+            {samListe ? samListe.nom : (sam ? sam.nom : 'SAM')}
+            {(samListe ? samListe.pam : sam?.pam) ? ` · ${samListe ? samListe.pam : sam.pam}` : ''}
+          </h3>
+          {samChargement && <p className="delay-empty">Chargement…</p>}
+          {samErreur && <p className="delay-empty">{samErreur}</p>}
+          {samListe && (
+            <>
+              <h3 className="morning-hier">Validés{samListe.mois ? ` · ${samListe.mois}` : ''}</h3>
+              <DossiersJours
+                total={samListe.valides?.total || 0}
+                dossiers={samListe.valides?.dossiers || []}
+                vide="Aucune validation SAM sur un compte créé ce mois-ci."
+                peutOuvrir={peutOuvrir}
+                onDossier={onDossier}
+              />
+              <h3 className="morning-hier">En attente</h3>
+              <DossiersAttente
+                total={samListe.retards?.total || 0}
+                dossiers={samListe.retards?.dossiers || []}
+                vide="Aucun dossier en attente depuis plus de 24 heures."
+                peutOuvrir={peutOuvrir}
+                onDossier={onDossier}
+              />
+            </>
+          )}
+        </section>
       )}
       {point?.hier && (
         <>
@@ -320,6 +922,125 @@ function PointDuMatin({ onOpen, peutOuvrir, onDossier }) {
         </>
       )}
     </section>
+  );
+}
+
+const ETAPE_COURTE = {
+  sam: 'SAM',
+  cam: 'CAM',
+  pam: 'PAM',
+  cps: 'CPS',
+  livraison: 'Livraison',
+};
+
+function DossiersAttente({ total, dossiers, vide, peutOuvrir, onDossier, avecEtape }) {
+  const liste = dossiers || [];
+  if (total === 0) return <p className="delay-empty">{vide}</p>;
+  return (
+    <>
+      {total > liste.length && (
+        <p className="delay-empty">
+          {nombrePoint(liste.length)} dossiers les plus en retard, sur {nombrePoint(total)}.
+        </p>
+      )}
+      <ul className="delay-list">
+        {liste.map((dossier) => (
+          <li key={dossier.id}>
+            <button type="button" disabled={!peutOuvrir} onClick={() => peutOuvrir && onDossier(dossier.id)}>
+              <strong>{dossier.nom}</strong>
+              <span>
+                {dossier.lieu || 'Lieu non renseigné'}
+                {avecEtape && dossier.etape ? ` · ${ETAPE_COURTE[dossier.etape] || dossier.etape}` : ''}
+              </span>
+              <em>depuis {nombrePoint(dossier.heures)} h</em>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function DossiersJours({ total, dossiers, vide, peutOuvrir, onDossier }) {
+  const liste = dossiers || [];
+  if (total === 0) return <p className="delay-empty">{vide}</p>;
+  return (
+    <>
+      {total > liste.length && (
+        <p className="delay-empty">
+          {nombrePoint(liste.length)} dossiers, sur {nombrePoint(total)}.
+        </p>
+      )}
+      <ul className="delay-list">
+        {liste.map((dossier) => (
+          <li key={dossier.id}>
+            <button type="button" disabled={!peutOuvrir} onClick={() => peutOuvrir && onDossier(dossier.id)}>
+              <strong>{dossier.nom}</strong>
+              <span>{dossier.lieu || 'Lieu non renseigné'}</span>
+              <em>{nombrePoint(dossier.jours)} j</em>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function HorizonMatin({ titre, horizon, onOpen }) {
+  if (!horizon) return null;
+  const avecCible = Number.isInteger(horizon.objectif);
+  return (
+    <button type="button" onClick={onOpen}>
+      <span>{titre}{horizon.label ? ` · ${horizon.label}` : ''}</span>
+      <strong>{avecCible ? `${nombrePoint(horizon.realise)} / ${nombrePoint(horizon.objectif)}` : nombrePoint(horizon.realise)}</strong>
+      <em>{avecCible ? (RYTHME_POINT[horizon.statut] || '') : ''}</em>
+    </button>
+  );
+}
+
+function DetailPam({ chargement, erreur, liste, peutOuvrir, onDossier }) {
+  return (
+    <div className="morning-hier-list">
+      {chargement && <p className="delay-empty">Chargement…</p>}
+      {erreur && <p className="delay-empty">{erreur}</p>}
+      {liste && (
+        <>
+          <h3 className="morning-hier">En attente</h3>
+          <DossiersAttente
+            total={liste.retards?.total || 0}
+            dossiers={liste.retards?.dossiers || []}
+            vide="Aucun dossier en attente depuis plus de 24 heures."
+            peutOuvrir={peutOuvrir}
+            onDossier={onDossier}
+            avecEtape
+          />
+          <h3 className="morning-hier">Créations les plus lentes</h3>
+          <DossiersJours
+            total={liste.lentes?.total || 0}
+            dossiers={liste.lentes?.dossiers || []}
+            vide="Aucune création ce mois-ci."
+            peutOuvrir={peutOuvrir}
+            onDossier={onDossier}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+function DateEgaleReseau({ dateEgale }) {
+  if (!dateEgale) return null;
+  const ecart = dateEgale.ecart || 0;
+  const classe = ecart > 0 ? 'is-up' : ecart < 0 ? 'is-down' : '';
+  const signe = ecart > 0 ? '+' : ecart < 0 ? '−' : '';
+  return (
+    <em className="date-egale">
+      {nombrePoint(dateEgale.realise)} au {dateEgale.actuel}
+      {' · '}
+      {nombrePoint(dateEgale.avant)} au {dateEgale.precedent}
+      {' · '}
+      <span className={classe}>{signe}{nombrePoint(Math.abs(ecart))}</span>
+    </em>
   );
 }
 
