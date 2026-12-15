@@ -108,6 +108,14 @@ const Dashboard = () => {
           <h1>Dashboard</h1>
           <div className="user-info">{userRole === 'backoffice' ? 'Back-office' : 'Administrateur central'}</div>
         </header>
+        {(canSee('direction') || canSee('dashboard')) && (
+          <PointDuMatin
+            onOpen={() => navigate('/direction')}
+            peutOuvrir={canSee('marchands') || canSee('validation')}
+            onDossier={(id) => navigate(`/merchants/${id}`)}
+          />
+        )}
+
         {fraudesOuvertes > 0 && canSee('anti-fraude') && (
           <button type="button" className="delay-banner fraude-banner" onClick={() => navigate('/anti-fraude')}>
             {fraudesOuvertes} alerte{fraudesOuvertes > 1 ? 's' : ''} anti-fraude : des photos se ressemblent. Ouvrir la revue.
@@ -159,6 +167,176 @@ const Dashboard = () => {
     </div>
   );
 };
+
+const RYTHME_POINT = {
+  avance: 'En avance',
+  rythme: 'Dans le rythme',
+  retard: 'En retard',
+  atteint: 'Atteint',
+  depasse: 'Dépassé',
+};
+
+function nombrePoint(value) {
+  return new Intl.NumberFormat('fr-FR').format(value || 0);
+}
+
+function PointDuMatin({ onOpen, peutOuvrir, onDossier }) {
+  const [point, setPoint] = useState(null);
+  const [erreur, setErreur] = useState('');
+  const [hierOuvert, setHierOuvert] = useState('');
+  const [hierListe, setHierListe] = useState(null);
+  const [hierChargement, setHierChargement] = useState(false);
+  const [hierErreur, setHierErreur] = useState('');
+
+  useEffect(() => {
+    let ignore = false;
+    const load = async () => {
+      try {
+        const token = localStorage.getItem('token');
+        if (!token) return;
+        const res = await axios.get(`${API_BASE_URL}/api/direction/point`, {
+          headers: { 'x-auth-token': token },
+        });
+        if (!ignore) setPoint(res.data);
+      } catch (err) {
+        if (!ignore) setErreur('Le point du matin n’a pas pu être chargé.');
+      }
+    };
+    load();
+    return () => { ignore = true; };
+  }, []);
+
+  const choisirHier = async (type) => {
+    if (hierOuvert === type) {
+      setHierOuvert('');
+      setHierListe(null);
+      setHierErreur('');
+      setHierChargement(false);
+      return;
+    }
+    setHierOuvert(type);
+    setHierListe(null);
+    setHierChargement(true);
+    setHierErreur('');
+    try {
+      const token = localStorage.getItem('token');
+      const res = await axios.get(`${API_BASE_URL}/api/direction/hier/${type}`, {
+        headers: { 'x-auth-token': token },
+      });
+      setHierListe(res.data);
+    } catch (err) {
+      setHierErreur(err.response?.data?.msg || 'Les dossiers d’hier n’ont pas pu être chargés.');
+    } finally {
+      setHierChargement(false);
+    }
+  };
+
+  const reseau = point?.reseau || {};
+  const cible = Number.isInteger(reseau.objectif);
+  const sam = point?.sam;
+  const hierCartes = [
+    { id: 'enroles', label: 'Enrôlés', vide: 'Aucun enrôlement hier.' },
+    { id: 'crees', label: 'Créés', vide: 'Aucune création hier.' },
+    { id: 'livres', label: 'Livrés', vide: 'Aucune livraison hier.' },
+  ];
+
+  return (
+    <section className="morning">
+      <div className="morning-head">
+        <h2>Point du matin</h2>
+        <button type="button" className="morning-open" onClick={onOpen}>Ouvrir la direction</button>
+      </div>
+      {erreur && <p className="delay-empty">{erreur}</p>}
+      {!point && !erreur && <p className="delay-empty">Chargement…</p>}
+      {point && (
+        <div className="morning-grid">
+          <button type="button" onClick={onOpen}>
+            <span>Réseau{reseau.label ? ` · ${reseau.label}` : ''}</span>
+            <strong>{cible ? `${nombrePoint(reseau.realise)} / ${nombrePoint(reseau.objectif)}` : nombrePoint(reseau.realise)}</strong>
+            <em>{cible ? (RYTHME_POINT[reseau.statut] || '') : (reseau.indicateur || '')}</em>
+          </button>
+          <button type="button" onClick={onOpen}>
+            <span>En attente + de 24 h</span>
+            <strong>{nombrePoint(point.blocages)}</strong>
+            <em>dossiers</em>
+          </button>
+          <button type="button" onClick={onOpen}>
+            <span>Équipes sans enrôlement</span>
+            <strong>{nombrePoint(point.equipes)}</strong>
+            <em>ce mois</em>
+          </button>
+          <button type="button" onClick={onOpen}>
+            <span>SAM le plus lent</span>
+            <strong>{sam ? `${nombrePoint(sam.jours)} j` : '—'}</strong>
+            <em>{sam ? sam.nom : 'Aucune validation ce mois'}</em>
+          </button>
+        </div>
+      )}
+      {point?.hier && (
+        <>
+          <h3 className="morning-hier">Hier · {point.hier.label}</h3>
+          <div className="morning-grid">
+            {hierCartes.map((carte) => (
+              <button
+                key={carte.id}
+                type="button"
+                className={hierOuvert === carte.id ? 'is-active' : ''}
+                aria-pressed={hierOuvert === carte.id}
+                onClick={() => choisirHier(carte.id)}
+              >
+                <span>{carte.label}</span>
+                <strong>{nombrePoint(point.hier[carte.id])}</strong>
+                <EcartHier hier={point.hier} cle={carte.id} />
+              </button>
+            ))}
+          </div>
+          {hierOuvert && (
+            <div className="morning-hier-list">
+              {hierChargement && <p className="delay-empty">Chargement…</p>}
+              {hierErreur && <p className="delay-empty">{hierErreur}</p>}
+              {hierListe && hierListe.total === 0 && (
+                <p className="delay-empty">{hierCartes.find((carte) => carte.id === hierOuvert)?.vide || 'Aucun dossier hier.'}</p>
+              )}
+              {hierListe && hierListe.total > (hierListe.dossiers || []).length && (
+                <p className="delay-empty">
+                  {nombrePoint(hierListe.dossiers.length)} dossiers, sur {nombrePoint(hierListe.total)}.
+                </p>
+              )}
+              {hierListe && (hierListe.dossiers || []).length > 0 && (
+                <ul className="delay-list">
+                  {hierListe.dossiers.map((dossier) => (
+                    <li key={dossier.id}>
+                      <button type="button" disabled={!peutOuvrir} onClick={() => peutOuvrir && onDossier(dossier.id)}>
+                        <strong>{dossier.nom}</strong>
+                        <span>{dossier.lieu || 'Lieu non renseigné'}</span>
+                        <em>{dossier.equipe || 'Aucune équipe'}</em>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function EcartHier({ hier, cle }) {
+  const avant = hier.avant ? hier.avant[cle] : null;
+  const ecart = hier.ecart ? hier.ecart[cle] : null;
+  if (avant === null || avant === undefined || ecart === null || ecart === undefined) return <em>hier</em>;
+  const classe = ecart > 0 ? 'is-up' : ecart < 0 ? 'is-down' : '';
+  const signe = ecart > 0 ? '+' : ecart < 0 ? '−' : '';
+  return (
+    <em>
+      {nombrePoint(avant)} l’avant-veille
+      {' · '}
+      <span className={classe}>{signe}{nombrePoint(Math.abs(ecart))}</span>
+    </em>
+  );
+}
 
 function Who({ people }) {
   const list = Array.isArray(people) ? people.filter((person) => person && person.nom) : [];

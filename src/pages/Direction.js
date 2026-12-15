@@ -278,7 +278,19 @@ const Direction = () => {
               onRegler={localStorage.getItem('userRole') === 'admin' ? () => navigate('/settings?section=objectifs') : null}
             />
 
-            <EtapesSection data={data.etapes} />
+            <EtapesSection
+              data={data.etapes}
+              finPeriode={endDate}
+              peutOuvrir={peutOuvrir}
+              onOuvrirDossier={(id) => navigate(`/merchants/${id}`)}
+            />
+
+            <Sams
+              data={data.sams}
+              finPeriode={endDate}
+              peutOuvrir={peutOuvrir}
+              onOuvrirDossier={(id) => navigate(`/merchants/${id}`)}
+            />
 
             <section className="direction-section">
               <h2>PAM</h2>
@@ -293,6 +305,12 @@ const Direction = () => {
             </section>
 
             <Couverture data={data.couverture} />
+            <Equipes
+              data={data.equipes}
+              finPeriode={endDate}
+              peutOuvrir={peutOuvrir}
+              onOuvrirDossier={(id) => navigate(`/merchants/${id}`)}
+            />
           </>
         )}
       </main>
@@ -319,32 +337,247 @@ function compteEtape(row) {
   return `${nombre(total)} dossier${total > 1 ? 's' : ''}`;
 }
 
-function EtapesLecture({ data }) {
+function EtapesLecture({ data, finPeriode, pamId, peutOuvrir, onOuvrirDossier }) {
+  const [ouverte, setOuverte] = useState('');
+  const [liste, setListe] = useState(null);
+  const [chargement, setChargement] = useState(false);
+  const [erreur, setErreur] = useState('');
+  const demande = useRef(0);
+
+  useEffect(() => {
+    demande.current += 1;
+    setOuverte('');
+    setListe(null);
+    setErreur('');
+    setChargement(false);
+  }, [finPeriode, pamId]);
+
+  const choisir = async (id) => {
+    if (ouverte === id) {
+      demande.current += 1;
+      setOuverte('');
+      setListe(null);
+      setErreur('');
+      setChargement(false);
+      return;
+    }
+    const ticket = demande.current + 1;
+    demande.current = ticket;
+    setOuverte(id);
+    setListe(null);
+    setChargement(true);
+    setErreur('');
+    try {
+      const token = localStorage.getItem('token');
+      const fin = new Date(finPeriode);
+      fin.setHours(23, 59, 59, 999);
+      const params = new URLSearchParams({ endDate: fin.toISOString() });
+      if (pamId) params.set('pamId', pamId);
+      const res = await axios.get(`${API_BASE_URL}/api/direction/etape/${id}?${params.toString()}`, {
+        headers: { 'x-auth-token': token },
+      });
+      if (demande.current !== ticket) return;
+      setListe(res.data);
+    } catch (err) {
+      if (demande.current !== ticket) return;
+      setErreur(err.response?.data?.msg || 'Les dossiers de cette étape n’ont pas pu être chargés.');
+    } finally {
+      if (demande.current === ticket) setChargement(false);
+    }
+  };
+
   return (
-    <div className="direction-kpis etapes-kpis">
-      {ETAPES_DELAI.map((item) => {
-        const row = data && data[item.id];
-        return (
-          <article key={item.id} className="kpi">
-            <span>{item.label}</span>
-            <strong>{joursEtape(row)}</strong>
-            <em>{compteEtape(row)}</em>
-          </article>
-        );
-      })}
-    </div>
+    <>
+      <div className="direction-kpis etapes-kpis">
+        {ETAPES_DELAI.map((item) => {
+          const row = data && data[item.id];
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={ouverte === item.id ? 'kpi-button is-active' : 'kpi-button'}
+              aria-pressed={ouverte === item.id}
+              onClick={() => choisir(item.id)}
+            >
+              <span>{item.label}</span>
+              <strong>{joursEtape(row)}</strong>
+              <em>{compteEtape(row)}</em>
+            </button>
+          );
+        })}
+      </div>
+      {ouverte && (
+        <div className="etape-detail">
+          {chargement && <p className="direction-status">Chargement…</p>}
+          {erreur && <div className="alert alert-danger">{erreur}</div>}
+          {liste && (
+            <ListeDossiers
+              titre={`${liste.label || 'Étape'}${liste.mois ? ` · ${liste.mois}` : ''}`}
+              texte={liste.pam
+                ? `Dossiers de ${liste.pam} les plus lents à cette étape, parmi les comptes créés ce mois.`
+                : 'Dossiers les plus lents à cette étape, parmi les comptes créés ce mois.'}
+              vide="Aucun dossier n’a franchi cette étape ce mois-ci."
+              total={liste.total || 0}
+              dossiers={liste.dossiers || []}
+              peutOuvrir={peutOuvrir}
+              onOuvrirDossier={onOuvrirDossier}
+              mesure={(dossier) => `${nombre(dossier.jours)} j`}
+              precision={() => ''}
+            />
+          )}
+        </div>
+      )}
+    </>
   );
 }
 
-function EtapesSection({ data }) {
+function EtapesSection({ data, finPeriode, peutOuvrir, onOuvrirDossier }) {
   const etapes = data || {};
   return (
     <section className="direction-section">
       <h2>Délai par étape{etapes.label ? ` · ${etapes.label}` : ''}</h2>
       <p>
-        Médiane, en jours, pour les comptes créés ce mois. SAM part de l’enrôlement. CAM ne compte que les marchands Gros. PAM part de l’étape d’avant. La création part de la dernière validation terrain. Le QR part de la création, pour les dossiers déjà livrés. Une étape non franchie n’entre pas dans la médiane. Le jour même compte pour 0 j.
+        Médiane, en jours, pour les comptes créés ce mois. SAM part de l’enrôlement. CAM ne compte que les marchands Gros. PAM part de l’étape d’avant. La création part de la dernière validation terrain. Le QR part de la création, pour les dossiers déjà livrés. Une étape non franchie n’entre pas dans la médiane. Le jour même compte pour 0 j. Un clic ouvre les dossiers les plus lents.
       </p>
-      <EtapesLecture data={etapes} />
+      <EtapesLecture
+        data={etapes}
+        finPeriode={finPeriode}
+        peutOuvrir={peutOuvrir}
+        onOuvrirDossier={onOuvrirDossier}
+      />
+    </section>
+  );
+}
+
+function Sams({ data, finPeriode, peutOuvrir, onOuvrirDossier }) {
+  const sams = data || { lignes: [], label: '' };
+  const lignes = sams.lignes || [];
+  const [ouvert, setOuvert] = useState('');
+  const [detail, setDetail] = useState(null);
+  const [chargement, setChargement] = useState(false);
+  const [erreur, setErreur] = useState('');
+  const demande = useRef(0);
+
+  useEffect(() => {
+    demande.current += 1;
+    setOuvert('');
+    setDetail(null);
+    setErreur('');
+    setChargement(false);
+  }, [finPeriode, data]);
+
+  const choisir = async (sam) => {
+    if (!sam.id || ouvert === sam.id) {
+      demande.current += 1;
+      setOuvert('');
+      setDetail(null);
+      setErreur('');
+      setChargement(false);
+      return;
+    }
+    const ticket = demande.current + 1;
+    demande.current = ticket;
+    setOuvert(sam.id);
+    setDetail(null);
+    setChargement(true);
+    setErreur('');
+    try {
+      const token = localStorage.getItem('token');
+      const fin = new Date(finPeriode);
+      fin.setHours(23, 59, 59, 999);
+      const params = new URLSearchParams({ endDate: fin.toISOString() });
+      const res = await axios.get(`${API_BASE_URL}/api/direction/sam/${sam.id}?${params.toString()}`, {
+        headers: { 'x-auth-token': token },
+      });
+      if (demande.current !== ticket) return;
+      setDetail(res.data);
+    } catch (err) {
+      if (demande.current !== ticket) return;
+      setErreur(err.response?.data?.msg || 'Le détail de ce SAM n’a pas pu être chargé.');
+    } finally {
+      if (demande.current === ticket) setChargement(false);
+    }
+  };
+
+  return (
+    <section className="direction-section">
+      <h2>SAM{sams.label ? ` · ${sams.label}` : ''}</h2>
+      <p>
+        Médiane, en jours, entre l’enrôlement et la validation SAM, pour les comptes créés ce mois. En retard compte les dossiers qui attendent cette validation depuis plus de 24 heures. Un clic sur le nom ouvre ces dossiers. Les plus lents sont en haut.
+      </p>
+      {lignes.length === 0 ? (
+        <p className="direction-status">Aucun SAM n’a de validation ce mois-ci, ni de dossier en attente depuis plus de 24 heures.</p>
+      ) : (
+        <div className="direction-table-wrap sam-table">
+          <table className="direction-table">
+            <thead>
+              <tr>
+                <th>SAM</th>
+                <th>PAM</th>
+                <th>Dossiers</th>
+                <th>En retard</th>
+                <th>Délai</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lignes.map((ligne) => (
+                <tr key={ligne.id || ligne.nom} className={ouvert === ligne.id ? 'is-open' : ''}>
+                  <th scope="row">
+                    <button
+                      type="button"
+                      className="pam-open"
+                      aria-expanded={ouvert === ligne.id}
+                      onClick={() => choisir(ligne)}
+                    >
+                      {ligne.nom}
+                    </button>
+                  </th>
+                  <td>{ligne.pam || 'Aucun PAM'}</td>
+                  <td>{nombre(ligne.dossiers)}</td>
+                  <td><Retards total={ligne.retards || 0} /></td>
+                  <td>{joursEtape(ligne)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {ouvert && (
+        <div className="pam-detail">
+          <div className="pam-detail-head">
+            <h3>{detail ? `${detail.nom}${detail.pam ? ` · ${detail.pam}` : ''}` : 'SAM'}</h3>
+            <button type="button" className="direction-link" onClick={() => choisir({ id: ouvert })}>Fermer</button>
+          </div>
+          {chargement && <p className="direction-status">Chargement…</p>}
+          {erreur && <div className="alert alert-danger">{erreur}</div>}
+          {detail && (
+            <div className="pam-detail-grid">
+              <ListeDossiers
+                titre={`Validés${detail.mois ? ` · ${detail.mois}` : ''}`}
+                texte="Comptes créés ce mois qu’il a validés, du plus long délai au plus court."
+                vide="Aucune validation SAM sur un compte créé ce mois-ci."
+                total={detail.valides?.total || 0}
+                dossiers={detail.valides?.dossiers || []}
+                peutOuvrir={peutOuvrir}
+                onOuvrirDossier={onOuvrirDossier}
+                mesure={(dossier) => `${nombre(dossier.jours)} j`}
+                precision={() => ''}
+              />
+              <ListeDossiers
+                titre="En attente"
+                texte="Dossiers de ses équipes qui attendent la validation SAM depuis plus de 24 heures."
+                vide="Aucun dossier en attente depuis plus de 24 heures."
+                total={detail.retards?.total || 0}
+                dossiers={detail.retards?.dossiers || []}
+                peutOuvrir={peutOuvrir}
+                onOuvrirDossier={onOuvrirDossier}
+                mesure={(dossier) => `depuis ${nombre(dossier.heures)} h`}
+                precision={() => ''}
+              />
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
@@ -423,6 +656,8 @@ function ObjectifsBloc({ objectifs, finPeriode, peutOuvrir, onOuvrirDossier, onR
         </button>
       )}
       {(objectifs.pams || []).length > 0 && (
+        <>
+        <Reseau reseau={objectifs.reseau} periodes={periodes} />
         <div className="direction-table-wrap">
           <table className="direction-table">
             <thead>
@@ -464,12 +699,14 @@ function ObjectifsBloc({ objectifs, finPeriode, peutOuvrir, onOuvrirDossier, onR
             </tbody>
           </table>
         </div>
+        </>
       )}
       {ouvert && (
         <DetailPam
           detail={detail}
           chargement={chargement}
           erreur={erreurDetail}
+          finPeriode={finPeriode}
           peutOuvrir={peutOuvrir}
           onOuvrirDossier={onOuvrirDossier}
           onFermer={() => choisir({ id: ouvert })}
@@ -479,7 +716,7 @@ function ObjectifsBloc({ objectifs, finPeriode, peutOuvrir, onOuvrirDossier, onR
   );
 }
 
-function DetailPam({ detail, chargement, erreur, peutOuvrir, onOuvrirDossier, onFermer }) {
+function DetailPam({ detail, chargement, erreur, finPeriode, peutOuvrir, onOuvrirDossier, onFermer }) {
   return (
     <div className="pam-detail">
       <div className="pam-detail-head">
@@ -490,8 +727,14 @@ function DetailPam({ detail, chargement, erreur, peutOuvrir, onOuvrirDossier, on
       {erreur && <div className="alert alert-danger">{erreur}</div>}
       {detail && (
         <>
-        <p className="pam-etapes-lead">Délai par étape, pour les comptes créés ce mois.</p>
-        <EtapesLecture data={detail.etapes} />
+        <p className="pam-etapes-lead">Délai par étape, pour les comptes créés ce mois. Un clic ne montre que les dossiers de ce PAM.</p>
+        <EtapesLecture
+          data={detail.etapes}
+          finPeriode={finPeriode}
+          pamId={detail.id}
+          peutOuvrir={peutOuvrir}
+          onOuvrirDossier={onOuvrirDossier}
+        />
         <div className="pam-detail-grid">
           <ListeDossiers
             titre="En retard"
@@ -607,6 +850,41 @@ function Comparaison({ actuel, precedent }) {
   );
 }
 
+function Reseau({ reseau, periodes }) {
+  if (!reseau || !reseau.pam) return null;
+  const cartes = [
+    { id: 'mois', titre: 'Mois', periode: periodes.mois },
+    { id: 'semestre', titre: '6 mois', periode: periodes.semestre },
+    { id: 'annee', titre: 'Année', periode: periodes.annee },
+  ];
+  return (
+    <div className="reseau">
+      <p>Total des {nombre(reseau.pam)} PAM actifs. La cible du réseau est la cible d’un PAM, multipliée par leur nombre.</p>
+      <div className="direction-kpis">
+        {cartes.map((carte) => (
+          <ReseauCarte key={carte.id} titre={carte.titre} periode={carte.periode} mesure={reseau[carte.id]} pam={reseau.pam} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ReseauCarte({ titre, periode, mesure, pam }) {
+  const valeur = mesure || {};
+  const cible = Number.isInteger(valeur.objectif);
+  const unitaire = cible && pam ? valeur.objectif / pam : null;
+  return (
+    <article className="kpi">
+      <span>{titre}{periode ? ` · ${periode}` : ''}</span>
+      <strong>{cible ? `${nombre(valeur.realise)} / ${nombre(valeur.objectif)}` : nombre(valeur.realise)}</strong>
+      {cible && unitaire !== null && <em>{nombre(pam)} PAM × {nombre(unitaire)}</em>}
+      {cible && valeur.reste > 0 && <em>Écart {nombre(valeur.reste)}</em>}
+      {cible && !valeur.clos && Number.isInteger(valeur.projection) && <em>Fin ~ {nombre(valeur.projection)}</em>}
+      {cible && valeur.statut && <em className={`rythme rythme-${valeur.statut}`}>{RYTHME[valeur.statut] || ''}</em>}
+    </article>
+  );
+}
+
 function Cellule({ mesure }) {
   if (!mesure || !Number.isInteger(mesure.objectif)) return '—';
   return (
@@ -655,6 +933,148 @@ function Couverture({ data }) {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Equipes({ data, finPeriode, peutOuvrir, onOuvrirDossier }) {
+  const equipes = data || { total: 0, vides: 0, lignes: [], label: '' };
+  const lignes = equipes.lignes || [];
+  const complet = equipes.total > 0 && equipes.vides === 0;
+  const [ouvert, setOuvert] = useState('');
+  const [detail, setDetail] = useState(null);
+  const [chargement, setChargement] = useState(false);
+  const [erreur, setErreur] = useState('');
+  const demande = useRef(0);
+
+  useEffect(() => {
+    demande.current += 1;
+    setOuvert('');
+    setDetail(null);
+    setErreur('');
+    setChargement(false);
+  }, [finPeriode, data]);
+
+  const choisir = async (equipe) => {
+    if (!equipe.id || ouvert === equipe.id) {
+      demande.current += 1;
+      setOuvert('');
+      setDetail(null);
+      setErreur('');
+      setChargement(false);
+      return;
+    }
+    const ticket = demande.current + 1;
+    demande.current = ticket;
+    setOuvert(equipe.id);
+    setDetail(null);
+    setChargement(true);
+    setErreur('');
+    try {
+      const token = localStorage.getItem('token');
+      const fin = new Date(finPeriode);
+      fin.setHours(23, 59, 59, 999);
+      const params = new URLSearchParams({ endDate: fin.toISOString() });
+      const res = await axios.get(`${API_BASE_URL}/api/direction/equipe/${equipe.id}?${params.toString()}`, {
+        headers: { 'x-auth-token': token },
+      });
+      if (demande.current !== ticket) return;
+      setDetail(res.data);
+    } catch (err) {
+      if (demande.current !== ticket) return;
+      setErreur(err.response?.data?.msg || 'Le détail de cette équipe n’a pas pu être chargé.');
+    } finally {
+      if (demande.current === ticket) setChargement(false);
+    }
+  };
+
+  return (
+    <section className="direction-section">
+      <h2>Équipes{equipes.label ? ` · ${equipes.label}` : ''}</h2>
+      <p>
+        {equipes.total === 0
+          ? 'Aucune équipe active.'
+          : complet
+            ? 'Chaque équipe active a au moins un enrôlement ce mois-ci. En retard compte les dossiers en attente depuis plus de 24 heures. Un clic sur le nom ouvre les dossiers.'
+            : `${nombre(equipes.vides)} équipe${equipes.vides > 1 ? 's' : ''} active${equipes.vides > 1 ? 's' : ''} sur ${nombre(equipes.total)} n’ont aucun enrôlement ce mois-ci. En retard compte les dossiers en attente depuis plus de 24 heures. Un clic sur le nom ouvre les dossiers.`}
+      </p>
+      {lignes.length > 0 && (
+        <div className="direction-table-wrap couverture-table equipe-table">
+          <table className="direction-table">
+            <thead>
+              <tr>
+                <th>Équipe</th>
+                <th>Commune</th>
+                <th>SAM</th>
+                <th>PAM</th>
+                <th>Enrôlés</th>
+                <th>Créés</th>
+                <th>Livrés</th>
+                <th>En retard</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lignes.map((ligne) => (
+                <tr key={ligne.id || ligne.equipe} className={ouvert === ligne.id ? 'is-open' : ''}>
+                  <th scope="row">
+                    <button
+                      type="button"
+                      className="pam-open"
+                      aria-expanded={ouvert === ligne.id}
+                      onClick={() => choisir(ligne)}
+                    >
+                      {ligne.equipe}
+                    </button>
+                  </th>
+                  <td>{ligne.commune || '—'}</td>
+                  <td>{ligne.sam || 'Aucun SAM'}</td>
+                  <td>{ligne.pam || 'Aucun PAM'}</td>
+                  <td>{nombre(ligne.enroles)}</td>
+                  <td>{nombre(ligne.crees)}</td>
+                  <td>{nombre(ligne.livres)}</td>
+                  <td><Retards total={ligne.retards || 0} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {ouvert && (
+        <div className="pam-detail">
+          <div className="pam-detail-head">
+            <h3>{detail ? detail.equipe : 'Équipe'}</h3>
+            <button type="button" className="direction-link" onClick={() => choisir({ id: ouvert })}>Fermer</button>
+          </div>
+          {chargement && <p className="direction-status">Chargement…</p>}
+          {erreur && <div className="alert alert-danger">{erreur}</div>}
+          {detail && (
+            <div className="pam-detail-grid">
+              <ListeDossiers
+                titre={`Enrôlés${detail.mois ? ` · ${detail.mois}` : ''}`}
+                texte="Marchands enrôlés ce mois-ci par cette équipe."
+                vide="Aucun enrôlement ce mois-ci."
+                total={detail.enroles?.total || 0}
+                dossiers={detail.enroles?.dossiers || []}
+                peutOuvrir={peutOuvrir}
+                onOuvrirDossier={onOuvrirDossier}
+                mesure={(dossier) => dossier.statut || ''}
+                precision={() => ''}
+              />
+              <ListeDossiers
+                titre="En attente"
+                texte="Dossiers de cette équipe en attente depuis plus de 24 heures."
+                vide="Aucun dossier en attente depuis plus de 24 heures."
+                total={detail.retards?.total || 0}
+                dossiers={detail.retards?.dossiers || []}
+                peutOuvrir={peutOuvrir}
+                onOuvrirDossier={onOuvrirDossier}
+                mesure={(dossier) => `depuis ${nombre(dossier.heures)} h`}
+                precision={(dossier) => ETAPE_LABEL[dossier.etape] || ''}
+              />
+            </div>
+          )}
         </div>
       )}
     </section>

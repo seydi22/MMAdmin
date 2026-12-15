@@ -67,11 +67,38 @@
   line-height: 1.1;
 }
 
-.kpi em {
+.kpi em,
+.kpi-button em {
   font-style: normal;
   color: var(--color-text-light);
   font-size: 0.78rem;
   font-weight: 600;
+}
+
+.kpi em.rythme-avance,
+.kpi em.rythme-depasse {
+  color: #157347;
+}
+
+.kpi em.rythme-rythme,
+.kpi em.rythme-atteint {
+  color: #0056a8;
+}
+
+.kpi em.rythme-retard {
+  color: #9b3b12;
+}
+
+.reseau {
+  margin-bottom: 1rem;
+}
+
+.reseau > p {
+  margin-bottom: 0.7rem;
+}
+
+.etape-detail {
+  margin-top: 0.85rem;
 }
 
 .etapes-kpis {
@@ -262,6 +289,20 @@
 .couverture-table {
   max-height: 28rem;
   overflow: auto;
+}
+
+.sam-table th:nth-child(2),
+.sam-table td:nth-child(2) {
+  text-align: left;
+}
+
+.equipe-table th:nth-child(2),
+.equipe-table td:nth-child(2),
+.equipe-table th:nth-child(3),
+.equipe-table td:nth-child(3),
+.equipe-table th:nth-child(4),
+.equipe-table td:nth-child(4) {
+  text-align: left;
 }
 
 .couverture-table th:nth-child(2),
