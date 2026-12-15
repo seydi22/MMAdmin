@@ -343,6 +343,7 @@ const MerchantDetail = () => {
         </div>
 
         {onglet === 'apercu' && (
+          <div className="fiche-overview">
           <div className="fiche-grid">
             <section className="card-details">
               <div className="card-header-details"><h3>Informations générales</h3></div>
@@ -381,6 +382,8 @@ const MerchantDetail = () => {
                 <FicheCarte latitude={merchant.latitude} longitude={merchant.longitude} nom={merchant.nom} />
               </div>
             </section>
+          </div>
+          <HistoriqueFiche merchant={merchant} />
           </div>
         )}
 
@@ -477,23 +480,7 @@ const MerchantDetail = () => {
                 )}
               </div>
             </section>
-            <section className="card-details">
-              <div className="card-header-details"><h3>Historique</h3></div>
-              <div className="card-body-details">
-                {activiteDe(merchant).length === 0 ? (
-                  <p className="fiche-vide">Aucun événement.</p>
-                ) : (
-                  <ol className="fiche-timeline">
-                    {activiteDe(merchant).map((ligne) => (
-                      <li key={`${ligne.label}-${ligne.at}`} className={`is-${ligne.tone}`}>
-                        <time>{jourHeure(ligne.at)}</time>
-                        <strong>{ligne.label}</strong>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </div>
-            </section>
+            <HistoriqueFiche merchant={merchant} />
           </div>
         )}
 
@@ -561,6 +548,29 @@ const MerchantDetail = () => {
     </div>
   );
 };
+
+function HistoriqueFiche({ merchant }) {
+  const lignes = activiteDe(merchant);
+  return (
+    <section className="card-details">
+      <div className="card-header-details"><h3>Historique</h3></div>
+      <div className="card-body-details">
+        {lignes.length === 0 ? (
+          <p className="fiche-vide">Aucun événement.</p>
+        ) : (
+          <ol className="fiche-timeline">
+            {lignes.map((ligne) => (
+              <li key={`${ligne.label}-${ligne.at}`} className={`is-${ligne.tone}`}>
+                <time>{jourHeure(ligne.at)}</time>
+                <strong>{ligne.label}</strong>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </section>
+  );
+}
 
 function nomSlot(slot) {
   if (!slot) return '—';
