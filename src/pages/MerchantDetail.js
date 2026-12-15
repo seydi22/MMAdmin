@@ -18,7 +18,7 @@ import './MerchantDetail.css';
 import { MapContainer, Marker, Popup } from 'react-leaflet';
 import { MapBaseLayer } from '../components/MapBase';
 import { formatMsisdn } from '../utils/saisie';
-import { FaArrowLeft, FaTimes, FaCheck } from 'react-icons/fa';
+import { FaArrowLeft, FaTimes, FaDownload, FaEye } from 'react-icons/fa';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 
@@ -55,41 +55,25 @@ function piecesDu(merchant) {
   return items;
 }
 
-function circuitDe(merchant) {
-  const statut = merchant.statut || '';
-  const terrainFait = Boolean(merchant.validatedBySupervisorAt)
-    || ['validé_par_superviseur', 'validé', 'cree', 'livré'].includes(statut);
-  const finaleFait = Boolean(merchant.validatedAt) || ['validé', 'cree', 'livré'].includes(statut);
-  const livre = statut === 'livré' || Boolean(merchant.deliveredAt);
-  const etapeTerrain = merchant.validationEtape === 'cam'
-    ? 'Étape CAM'
-    : merchant.validationEtape === 'pam'
-      ? 'Étape PAM'
-      : 'Étape SAM';
-  let terrainDetail = terrainFait ? (jour(merchant.validatedBySupervisorAt) || 'Fait') : etapeTerrain;
-  if (!terrainFait && statut === 'rejeté') terrainDetail = 'À corriger';
-  if (!terrainFait && statut === STATUT_REJETE_DEFINITIF) terrainDetail = 'Rejet définitif';
-  return [
-    { id: 'enrolement', label: 'Enrôlement', detail: jour(merchant.createdAt) || 'Fait', etat: 'fait' },
-    {
-      id: 'terrain',
-      label: 'Validation terrain',
-      detail: terrainDetail,
-      etat: terrainFait ? 'fait' : 'cours',
-    },
-    {
-      id: 'finale',
-      label: 'Validation finale',
-      detail: finaleFait ? (jour(merchant.validatedAt) || 'Fait') : 'En attente',
-      etat: finaleFait ? 'fait' : (terrainFait ? 'cours' : 'attente'),
-    },
-    {
-      id: 'livraison',
-      label: 'Livraison',
-      detail: livre ? (jour(merchant.deliveredAt) || 'Livré') : 'En attente de livraison',
-      etat: livre ? 'fait' : (finaleFait ? 'cours' : 'attente'),
-    },
-  ];
+function activiteDe(merchant) {
+  const lignes = [];
+  if (merchant.createdAt) lignes.push({ at: merchant.createdAt, label: 'Création du dossier', tone: 'info' });
+  (merchant.validationHistorique || []).forEach((row) => {
+    const etape = row.etape ? String(row.etape).toUpperCase() : '';
+    if (row.action === 'rejete') lignes.push({ at: row.at, label: etape ? `Renvoyé (${etape})` : 'Renvoyé en correction', tone: 'warn' });
+    else if (row.action === 'soumis') lignes.push({ at: row.at, label: 'Dossier soumis', tone: 'info' });
+    else lignes.push({ at: row.at, label: etape ? `Validé ${etape}` : 'Validé', tone: 'ok' });
+  });
+  if (merchant.validatedBySupervisorAt) lignes.push({ at: merchant.validatedBySupervisorAt, label: 'Validation terrain terminée', tone: 'ok' });
+  if (merchant.validatedAt) lignes.push({ at: merchant.validatedAt, label: 'Validation finale', tone: 'ok' });
+  if (merchant.deliveredAt) lignes.push({ at: merchant.deliveredAt, label: 'Livraison', tone: 'ok' });
+  if (merchant.statut === STATUT_REJETE_DEFINITIF) {
+    lignes.push({ at: merchant.lastModifiedAt || merchant.validatedAt || merchant.createdAt, label: 'Rejet définitif', tone: 'bad' });
+  }
+  return lignes
+    .filter((ligne) => ligne.at)
+    .sort((a, b) => new Date(b.at) - new Date(a.at))
+    .slice(0, 8);
 }
 
 function envoiCps(merchant) {
@@ -294,28 +278,27 @@ const MerchantDetail = () => {
           className="fiche-crumb"
           onClick={() => navigate(canSee('marchands') ? '/merchants' : '/merchants/pending-validation')}
         >
-          <FaArrowLeft /> Marchands / Fiche marchand / {merchant.nom}
+          <FaArrowLeft /> Marchands / Détails
         </button>
         <header className="fiche-head">
+          <button
+            type="button"
+            className="fiche-enseigne"
+            onMouseDown={(event) => openImagePreview(event, merchant.photoEnseigneUrl)}
+            aria-label="Agrandir la photo de l’enseigne"
+          >
+            <img src={resolveImageUrl(merchant.photoEnseigneUrl)} alt={`Enseigne de ${merchant.nom}`} />
+          </button>
           <div className="fiche-identite">
-            <h1 className="merchant-name">{merchant.nom}</h1>
-            <p className="merchant-shortcode">ShortCode : <strong>{merchant.shortCode || '—'}</strong></p>
-            <div className="header-meta">
+            <div className="fiche-title-line">
+              <h1 className="merchant-name">{merchant.nom}</h1>
               <span className={`status-badge ${getStatusBadge(merchant.statut)}`}>
                 {formatMerchantStatutLabel(merchant.statut)}
               </span>
-              <span>Date d’enrôlement : {jour(merchant.createdAt) || '—'}</span>
             </div>
+            <p className="merchant-shortcode">ShortCode : <strong>{merchant.shortCode || '—'}</strong></p>
+            <p className="fiche-created">Créé le {jour(merchant.createdAt) || '—'}</p>
           </div>
-          <ol className="fiche-steps">
-            {circuitDe(merchant).map((etape) => (
-              <li key={etape.id} className={`fiche-step is-${etape.etat}`}>
-                <span className="fiche-step-mark" aria-hidden="true">{etape.etat === 'fait' ? <FaCheck /> : ''}</span>
-                <strong>{etape.label}</strong>
-                <span className="fiche-step-detail">{etape.detail}</span>
-              </li>
-            ))}
-          </ol>
           <div className="details-header-actions">
             {canSee('validation') && canAdminRejectDefinitive(merchant.statut) && (
               <button
@@ -341,10 +324,10 @@ const MerchantDetail = () => {
         <div className="fiche-tabs" role="tablist">
           {[
             ['apercu', 'Vue d’ensemble'],
-            ['entreprise', 'Entreprise et localisation'],
-            ['matrice', 'Matrice MSISDN'],
+            ['entreprise', 'Entreprise'],
+            ['lieu', 'Localisation'],
             ['operateurs', `Opérateurs (${(merchant.operators || []).length})`],
-            ['pieces', `Pièces jointes (${piecesDu(merchant).length})`],
+            ['pieces', `Documents (${piecesDu(merchant).length})`],
           ].map(([idOnglet, label]) => (
             <button
               key={idOnglet}
@@ -403,7 +386,7 @@ const MerchantDetail = () => {
 
         {onglet === 'entreprise' && (
           <section className="card-details">
-            <div className="card-header-details"><h3>Entreprise et localisation</h3></div>
+            <div className="card-header-details"><h3>Entreprise</h3></div>
             <div className="card-body-details fiche-pairs">
               <DetailItem label="Secteur" value={merchant.secteur} />
               <DetailItem label="Catégorie" value={merchant.categorie} />
@@ -413,15 +396,27 @@ const MerchantDetail = () => {
               <DetailItem label="RC" value={merchant.rc} />
               <DetailItem label="Adresse" value={merchant.adresse} />
               <DetailItem label="Contact" value={merchant.contact ? formatMsisdn(merchant.contact) : ''} />
-              <DetailItem label="Région" value={merchant.region} />
-              <DetailItem label="Moughataa" value={merchant.ville} />
-              <DetailItem label="Commune" value={merchant.commune} />
-              <DetailItem label="Localité" value={merchant.localite} />
+              <DetailItem label="Gérant" value={`${merchant.prenomGerant || ''} ${merchant.nomGerant || ''}`.trim()} />
             </div>
           </section>
         )}
 
-        {onglet === 'matrice' && <MatriceCarte merchant={merchant} />}
+        {onglet === 'lieu' && (
+          <section className="card-details">
+            <div className="card-header-details"><h3>Localisation</h3></div>
+            <div className="fiche-lieu fiche-lieu-page">
+              <div className="card-body-details fiche-pairs">
+                <DetailItem label="Région" value={merchant.region} />
+                <DetailItem label="Moughataa" value={merchant.ville} />
+                <DetailItem label="Commune" value={merchant.commune} />
+                <DetailItem label="Localité" value={merchant.localite} />
+                <DetailItem label="Adresse" value={merchant.adresse} />
+                <DetailItem label="Coordonnées GPS" value={Number.isFinite(Number(merchant.latitude)) ? `${merchant.latitude}, ${merchant.longitude}` : ''} />
+              </div>
+              <FicheCarte latitude={merchant.latitude} longitude={merchant.longitude} nom={merchant.nom} />
+            </div>
+          </section>
+        )}
 
         {onglet === 'operateurs' && (
           <section className="card-details">
@@ -430,16 +425,27 @@ const MerchantDetail = () => {
               {(merchant.operators || []).length === 0 ? (
                 <p className="fiche-vide">Aucun opérateur sur ce dossier.</p>
               ) : (
-                <div className="fiche-operators">
-                  {merchant.operators.map((op, index) => (
-                    <article key={op._id || `${op.nni}-${index}`}>
-                      <h4>Opérateur {index + 1}</h4>
-                      <DetailItem label="Nom" value={`${op.prenom || ''} ${op.nom || ''}`.trim()} />
-                      <DetailItem label="Téléphone" value={op.telephone ? formatMsisdn(op.telephone) : ''} />
-                      <DetailItem label="NNI" value={op.nni} />
-                      {op.shortCode && <DetailItem label="ShortCode" value={op.shortCode} />}
-                    </article>
-                  ))}
+                <div className="fiche-table-wrap">
+                  <table className="fiche-table">
+                    <thead>
+                      <tr>
+                        <th>Nom</th>
+                        <th>Téléphone</th>
+                        <th>NNI</th>
+                        <th>ShortCode</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {merchant.operators.map((op, index) => (
+                        <tr key={op._id || `${op.nni}-${index}`}>
+                          <td>{`${op.prenom || ''} ${op.nom || ''}`.trim() || '—'}</td>
+                          <td>{op.telephone ? formatMsisdn(op.telephone) : '—'}</td>
+                          <td>{op.nni || '—'}</td>
+                          <td>{op.shortCode || '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </div>
@@ -447,28 +453,48 @@ const MerchantDetail = () => {
         )}
 
         {onglet === 'pieces' && (
-          <section className="card-details">
-            <div className="card-header-details"><h3>Pièces jointes</h3></div>
-            <div className="card-body-details">
-              {piecesDu(merchant).length === 0 ? (
-                <p className="fiche-vide">Aucune pièce jointe.</p>
-              ) : (
-                <div className="image-gallery-details">
-                  {piecesDu(merchant).map((piece) => (
-                    <button
-                      key={piece.label}
-                      type="button"
-                      className="image-item-details"
-                      onMouseDown={(event) => openImagePreview(event, piece.url)}
-                    >
-                      <h6>{piece.label}</h6>
-                      <img src={resolveImageUrl(piece.url)} alt={piece.label} />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
+          <div className="fiche-docs">
+            <section className="card-details">
+              <div className="card-header-details"><h3>Documents du marchand</h3></div>
+              <div className="card-body-details">
+                {piecesDu(merchant).length === 0 ? (
+                  <p className="fiche-vide">Aucune pièce jointe.</p>
+                ) : (
+                  <div className="fiche-doc-grid">
+                    {piecesDu(merchant).map((piece) => (
+                      <article key={piece.label} className="fiche-doc">
+                        <h6>{piece.label}</h6>
+                        <img src={resolveImageUrl(piece.url)} alt={piece.label} />
+                        <button type="button" onMouseDown={(event) => openImagePreview(event, piece.url)}>
+                          <FaEye aria-hidden="true" /> Aperçu
+                        </button>
+                        <a href={resolveImageUrl(piece.url)} download target="_blank" rel="noopener noreferrer">
+                          <FaDownload aria-hidden="true" /> Télécharger
+                        </a>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+            <section className="card-details">
+              <div className="card-header-details"><h3>Historique</h3></div>
+              <div className="card-body-details">
+                {activiteDe(merchant).length === 0 ? (
+                  <p className="fiche-vide">Aucun événement.</p>
+                ) : (
+                  <ol className="fiche-timeline">
+                    {activiteDe(merchant).map((ligne) => (
+                      <li key={`${ligne.label}-${ligne.at}`} className={`is-${ligne.tone}`}>
+                        <time>{jourHeure(ligne.at)}</time>
+                        <strong>{ligne.label}</strong>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+            </section>
+          </div>
         )}
 
         {modalImage && createPortal(

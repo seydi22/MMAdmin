@@ -31,7 +31,7 @@
 .fiche-crumb:hover { color: var(--color-secondary); }
 .fiche-head {
   display: grid;
-  grid-template-columns: minmax(160px, 220px) minmax(0, 1fr) auto;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
   gap: 1rem 1.25rem;
   align-items: center;
   background: #fff;
@@ -40,8 +40,64 @@
   margin-bottom: 0.85rem;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
+.fiche-enseigne {
+  width: 112px;
+  height: 112px;
+  padding: 0;
+  border: none;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff1e8;
+  cursor: pointer;
+}
+.fiche-enseigne img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.fiche-title-line { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 .merchant-name { margin: 0; font-size: 1.45rem; }
-.merchant-shortcode { color: var(--color-text-light); margin: 0.15rem 0 0.45rem; font-size: 0.9rem; }
+.merchant-shortcode { color: var(--color-text-light); margin: 0.2rem 0 0; font-size: 0.9rem; }
+.fiche-created { margin: 0.15rem 0 0; color: var(--color-text-light); font-size: 0.85rem; }
+.fiche-table-wrap { overflow-x: auto; }
+.fiche-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.fiche-table th { text-align: left; color: var(--color-text-light); font-weight: 600; font-size: 0.78rem; padding: 0.55rem 0.7rem; background: #f7f9fc; }
+.fiche-table td { padding: 0.7rem; border-top: 1px solid #eef2f6; }
+.fiche-docs { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(240px, 0.8fr); gap: 0.85rem; align-items: start; }
+.fiche-doc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.75rem; }
+.fiche-doc { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.65rem; border: 1px solid var(--color-border); border-radius: 12px; background: #f8fafc; }
+.fiche-doc h6 { margin: 0; font-size: 0.82rem; }
+.fiche-doc img { width: 100%; height: 110px; object-fit: cover; border-radius: 8px; background: #fff; }
+.fiche-doc button, .fiche-doc a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #f3c4a8;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--color-primary-dark);
+  font: inherit;
+  font-size: 0.8rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+.fiche-timeline { list-style: none; margin: 0; padding: 0; }
+.fiche-timeline li { position: relative; padding: 0 0 0.9rem 1rem; border-left: 2px solid #e1e7ef; }
+.fiche-timeline li::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: 0.35rem;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-secondary);
+}
+.fiche-timeline li.is-ok::before { background: var(--color-success); }
+.fiche-timeline li.is-warn::before { background: var(--color-warning); }
+.fiche-timeline li.is-bad::before { background: var(--color-danger); }
+.fiche-timeline time { display: block; color: var(--color-text-light); font-size: 0.75rem; }
+.fiche-timeline strong { font-size: 0.88rem; }
+.fiche-lieu-page { padding: 1rem; grid-template-columns: minmax(0, 1fr) minmax(220px, 380px); }
+.fiche-lieu-page .fiche-map.leaflet-container { height: 260px; }
 .fiche-steps {
   display: flex;
   list-style: none;
@@ -241,11 +297,12 @@ button.image-item-details {
 .status-badge-delivered { background:#dbeafe; color:#1e40af; }
 .status-badge-default { background:#e5e7eb; color:#374151; }
 @media (max-width:1100px) {
-  .fiche-head { grid-template-columns: 1fr; }
-  .details-header-actions { flex-direction: row; flex-wrap: wrap; }
+  .fiche-head { grid-template-columns: 112px minmax(0, 1fr); }
+  .details-header-actions { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; }
+  .fiche-docs, .fiche-lieu-page { grid-template-columns: 1fr; }
 }
 @media (max-width:900px) {
   .main-content-details { margin-left: 0; }
-  .fiche-grid, .fiche-pairs, .fiche-lieu { grid-template-columns: 1fr; }
-  .fiche-map.leaflet-container { height: 200px; }
+  .fiche-grid, .fiche-pairs, .fiche-lieu, .fiche-docs { grid-template-columns: 1fr; }
+  .fiche-map.leaflet-container, .fiche-lieu-page .fiche-map.leaflet-container { height: 200px; }
 }
