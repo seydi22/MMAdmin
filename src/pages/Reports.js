@@ -1,10 +1,22 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import Sidebar from '../components/Sidebar';
 import API_BASE_URL from '../config/apiConfig';
-import DatePicker from 'react-datepicker';
-import 'react-datepicker/dist/react-datepicker.css';
-import { FaDownload, FaSearch } from 'react-icons/fa';
+import {
+  FaChartBar,
+  FaClock,
+  FaShieldAlt,
+  FaCube,
+  FaUsers,
+  FaExclamationCircle,
+  FaFileAlt,
+  FaClipboardList,
+  FaMapMarkerAlt,
+  FaChartLine,
+  FaHistory,
+  FaSyncAlt,
+  FaDownload,
+} from 'react-icons/fa';
 import './Dashboard.css';
 import './Reports.css';
 
@@ -29,50 +41,50 @@ const PILOTAGE = [
   {
     id: 'activite',
     label: 'Activité',
-    format: 'XLSX',
-    hint: 'Synthèse, jour, wilaya, détail',
-    detail: 'Dossiers ouverts et répartition géographique.',
-    note: 'La période porte sur la date d’enrôlement.',
+    kicker: 'Synthèse, jour, wilaya, détail',
+    detail: 'Synthèse des volumes et répartition géographique. Nombre de dossiers ouverts par région et wilaya.',
+    tone: 'teal',
+    icon: FaChartBar,
   },
   {
     id: 'delais',
     label: 'Délais',
-    format: 'XLSX',
-    hint: 'Synthèse et une ligne par dossier',
-    detail: 'Heures entre enrôlement, SAM, CAM, PAM et création.',
-    note: 'La période porte sur la date d’enrôlement.',
+    kicker: 'Synthèse et une ligne par dossier',
+    detail: 'Temps de traitement entre enrôlement, SAM, CAM, PAM et la création.',
+    tone: 'amber',
+    icon: FaClock,
   },
   {
     id: 'qualite',
     label: 'Qualité',
-    format: 'XLSX',
-    hint: 'Motifs, équipes, anti-fraude',
-    detail: 'Rejets, taux par équipe et alertes encore ouvertes.',
-    note: 'La période porte sur la date d’enrôlement.',
+    kicker: 'Motifs, équipes, anti-fraude',
+    detail: 'Rejets, taux de conformité par équipe et alertes anti-fraude encore ouvertes.',
+    tone: 'violet',
+    icon: FaShieldAlt,
   },
   {
     id: 'livraison',
     label: 'À livrer',
-    format: 'XLSX',
-    hint: 'File triée par ancienneté',
-    detail: 'Marchands créés dont le QR n’a pas été remis.',
-    note: 'La période porte sur la date d’enrôlement.',
+    kicker: 'File triée par ancienneté',
+    detail: 'Marchands créés dont le QR code n’a pas encore été remis, triés par ancienneté.',
+    tone: 'pink',
+    icon: FaCube,
   },
   {
     id: 'terrain',
     label: 'Terrain',
-    format: 'XLSX',
-    hint: 'Une ligne par tournée',
-    detail: 'Heures de tournée et enrôlements du même jour.',
-    note: 'La période porte sur le début de tournée.',
+    kicker: 'Une ligne par tournée',
+    detail: 'Heures de tournée et emplacements visités le même jour par les agents sur le terrain.',
+    tone: 'green',
+    icon: FaUsers,
   },
   {
     id: 'cps',
     label: 'Échecs CPS',
-    format: 'XLSX',
-    hint: 'Une ligne par échec',
-    detail: 'Créations Moov Money qui n’ont pas abouti.',
-    note: 'La période porte sur la date d’enrôlement.',
+    kicker: 'Une ligne par échec',
+    detail: 'Créations Moov Money qui n’ont pas abouti, avec le motif d’échec.',
+    tone: 'red',
+    icon: FaExclamationCircle,
   },
 ];
 
@@ -80,47 +92,52 @@ const FICHIERS = [
   {
     id: 'merchants',
     label: 'Exporter les données',
+    kicker: 'Format d’import Moov',
+    detail: 'Marchands déjà créés dans Moov Money, après la validation finale. Le fichier opérateurs est à part.',
+    tone: 'teal',
+    icon: FaFileAlt,
     format: 'XLSX',
-    hint: 'Marchands déjà créés dans Moov Money, après validation finale. Les fichiers marchands et opérateurs gardent le format d’import actuel.',
-    note: 'La période porte sur la date de validation finale.',
     actions: [
-      { id: 'merchants', label: 'Exporter les marchands', path: '/api/merchants/export', file: 'merchants' },
-      { id: 'operators', label: 'Exporter les opérateurs', path: '/api/merchants/export-operators', file: 'operators' },
+      { id: 'merchants', label: 'Télécharger', path: '/api/merchants/export', file: 'merchants' },
+      { id: 'operators', label: 'Opérateurs', path: '/api/merchants/export-operators', file: 'operators' },
     ],
   },
   {
     id: 'suivi',
-    label: 'Export Suivi Marchands',
-    format: 'XLSX',
-    hint: 'Suivi du circuit complet : enrôlement, étape SAM, CAM ou PAM, validation finale, création et livraison.',
-    note: 'La période porte sur la date d’enrôlement. L’étape limite le statut du dossier.',
+    label: 'Suivi marchands',
+    kicker: 'Une ligne par dossier',
+    detail: 'Enrôlement, étape SAM, CAM ou PAM, validation finale, création et livraison.',
+    tone: 'amber',
+    icon: FaClipboardList,
     etape: true,
     path: '/api/export/suivi',
     file: 'suivi',
   },
   {
     id: 'nearby',
-    label: 'Export Nearby',
+    label: 'Nearby',
+    kicker: 'Excel ou ZIP',
+    detail: 'Marchands créés après la validation finale. Jusqu’à 100 marchands : un Excel. Au-delà : un ZIP.',
+    tone: 'green',
+    icon: FaMapMarkerAlt,
     format: 'ZIP / XLSX',
-    hint: 'Fichier Nearby des marchands créés après la validation finale. Jusqu’à 100 marchands : un Excel. Au-delà : un ZIP.',
-    note: 'La période porte sur la date de validation finale.',
     path: '/api/export/nearby',
     file: 'nearby',
     nearby: true,
   },
-  {
-    id: 'performance',
-    label: 'Performances du terrain',
-    format: 'XLSX',
-    hint: 'Enrôlements des équipes regroupés par équipe et par SAM. Le fichier suit PAM, puis équipe.',
-    note: 'La période porte sur la date d’enrôlement. PAM, SAM et équipe se combinent.',
-    org: true,
-    path: '/api/export/performance',
-    file: 'performance',
-  },
 ];
 
-const TOUS = [...PILOTAGE, ...FICHIERS];
+const PERFORMANCE = {
+  id: 'performance',
+  label: 'Performances du terrain',
+  kicker: 'PAM, SAM, équipe',
+  detail: 'Enrôlements des équipes regroupés par équipe et par SAM.',
+  tone: 'violet',
+  icon: FaChartLine,
+  org: true,
+  path: '/api/export/performance',
+  file: 'performance',
+};
 
 function startOfDay(value) {
   const date = new Date(value);
@@ -162,6 +179,12 @@ function jourCourt(value) {
   return `${date.getFullYear()}-${month}-${number}`;
 }
 
+function periodeVisible(start, end) {
+  if (!start || !end) return 'Toute la période';
+  const texte = (value) => value.toLocaleDateString('fr-FR');
+  return `${texte(start)} — ${texte(end)}`;
+}
+
 function nomDepuisEntete(headers, fallback) {
   const header = headers['content-disposition'] || '';
   const match = header.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/i);
@@ -187,20 +210,18 @@ function ilYA(at) {
 
 const Reports = () => {
   const initial = rangeFor('30');
+  const [onglet, setOnglet] = useState('pilotage');
   const [preset, setPreset] = useState('30');
   const [startDate, setStartDate] = useState(initial.start);
   const [endDate, setEndDate] = useState(initial.end);
-  const [selectedId, setSelectedId] = useState('activite');
   const [etape, setEtape] = useState('');
   const [org, setOrg] = useState({ pams: [], eams: [], users: [] });
   const [selectedPam, setSelectedPam] = useState('');
   const [selectedSam, setSelectedSam] = useState('');
   const [selectedEam, setSelectedEam] = useState('');
-  const [query, setQuery] = useState('');
   const [loading, setLoading] = useState('');
   const [error, setError] = useState('');
   const [recents, setRecents] = useState([]);
-  const [voirTout, setVoirTout] = useState(false);
 
   const idOf = (value) => {
     if (!value) return '';
@@ -238,17 +259,6 @@ const Reports = () => {
     return true;
   });
 
-  const needle = query.trim().toLowerCase();
-  const pilotageVisible = useMemo(
-    () => PILOTAGE.filter((item) => !needle || `${item.label} ${item.hint}`.toLowerCase().includes(needle)),
-    [needle]
-  );
-  const fichiersVisible = useMemo(
-    () => FICHIERS.filter((item) => !needle || `${item.label} ${item.hint}`.toLowerCase().includes(needle)),
-    [needle]
-  );
-  const selected = TOUS.find((item) => item.id === selectedId) || PILOTAGE[0];
-
   const applyPreset = (id) => {
     const range = rangeFor(id);
     setPreset(id);
@@ -256,30 +266,29 @@ const Reports = () => {
     setEndDate(range.end);
   };
 
-  const telecharger = async (action) => {
-    const cible = action || selected;
+  const telecharger = async (report, action) => {
+    const cible = action || report;
     setLoading(cible.id);
     setError('');
     try {
       const token = localStorage.getItem('token');
       if (!token) throw new Error('Authentification requise.');
       const params = new URLSearchParams();
-      const rapport = selected.id === 'performance' ? 'performance' : selected.id;
-      if (rapport === 'performance') {
+      if (report.org) {
         if (startDate) params.append('startDate', jourLocal(startDate, false));
         if (endDate) params.append('endDate', jourLocal(endDate, true));
         if (selectedPam) params.append('pamId', selectedPam);
         if (selectedSam) params.append('teamId', selectedSam);
         if (selectedEam) params.append('eamId', selectedEam);
-      } else if (selected.nearby) {
+      } else if (report.nearby) {
         if (startDate) params.append('startDate', jourCourt(startDate));
         if (endDate) params.append('endDate', jourCourt(endDate));
       } else {
         if (startDate) params.append('startDate', jourIso(startDate, false));
         if (endDate) params.append('endDate', jourIso(endDate, true));
-        if (selected.etape && etape) params.append('statut', etape);
+        if (report.etape && etape) params.append('statut', etape);
       }
-      const path = cible.path || `/api/export/${selected.id}`;
+      const path = cible.path || report.path || `/api/export/${report.id}`;
       const response = await axios.get(`${API_BASE_URL}${path}?${params.toString()}`, {
         headers: { 'x-auth-token': token },
         responseType: 'blob',
@@ -291,7 +300,7 @@ const Reports = () => {
         throw new Error(data.msg || 'Export impossible.');
       }
       const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      const fallback = `PNAM_${cible.file || selected.id}_${stamp}.xlsx`;
+      const fallback = `PNAM_${cible.file || report.id}_${stamp}.xlsx`;
       const filename = nomDepuisEntete(response.headers, fallback);
       const blob = new Blob([response.data], { type: type || 'application/octet-stream' });
       const url = window.URL.createObjectURL(blob);
@@ -303,9 +312,9 @@ const Reports = () => {
       link.remove();
       window.URL.revokeObjectURL(url);
       setRecents((liste) => [
-        { id: `${filename}-${Date.now()}`, name: filename, bytes: blob.size, at: new Date().toISOString() },
+        { id: `${filename}-${Date.now()}`, name: filename, bytes: blob.size, at: new Date().toISOString(), label: report.label },
         ...liste,
-      ].slice(0, 12));
+      ].slice(0, 20));
     } catch (err) {
       let message = 'L’export n’a pas pu être préparé.';
       const data = err.response && err.response.data;
@@ -327,244 +336,209 @@ const Reports = () => {
     }
   };
 
-  const recentsVisibles = voirTout ? recents : recents.slice(0, 4);
+  const onglets = [
+    { id: 'pilotage', label: 'Pilotage', icon: FaChartBar, count: PILOTAGE.length },
+    { id: 'fichiers', label: 'Fichiers d’exploitation', icon: FaFileAlt, count: FICHIERS.length },
+    { id: 'performance', label: 'Performances terrain', icon: FaChartLine },
+    { id: 'historique', label: 'Historique', icon: FaHistory, count: recents.length || null },
+  ];
+
+  const cartes = onglet === 'pilotage' ? PILOTAGE : (onglet === 'fichiers' ? FICHIERS : []);
 
   return (
     <div className="dashboard-layout">
       <Sidebar />
       <main className="main-content">
-        <header className="main-header reports-top">
+        <header className="reports-head">
           <div>
-            <p className="reports-crumb">Rapports</p>
             <h1>Rapports</h1>
-            <p className="reports-lead">Choisissez un fichier, réglez la période, puis exportez.</p>
+            <p className="reports-lead">Une période, puis un fichier Excel avec une synthèse, des filtres et des détails.</p>
           </div>
-          <label className="reports-search">
-            <FaSearch aria-hidden="true" />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Rechercher un rapport"
-              aria-label="Rechercher un rapport"
-            />
-          </label>
+          <div className="reports-toolbar">
+            <div className="reports-chips">
+              {PRESETS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={preset === item.id ? 'is-active' : ''}
+                  onClick={() => applyPreset(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <div className="reports-range">
+              <span>{periodeVisible(startDate, endDate)}</span>
+              <button type="button" onClick={() => applyPreset('30')} aria-label="Revenir à 30 jours">
+                <FaSyncAlt />
+              </button>
+            </div>
+          </div>
         </header>
 
-        <div className="reports-layout">
-          <div className="reports-catalog">
-            <section>
-              <h2 className="reports-section-title">Pilotage</h2>
-              {pilotageVisible.length === 0 ? (
-                <p className="reports-empty">Aucun rapport de pilotage.</p>
-              ) : (
-                <div className="reports-pick-grid">
-                  {pilotageVisible.map((report) => (
-                    <button
-                      key={report.id}
-                      type="button"
-                      className={selectedId === report.id ? 'report-pick is-selected' : 'report-pick'}
-                      onClick={() => setSelectedId(report.id)}
-                    >
-                      <span className="report-pick-format">{report.format}</span>
-                      <strong>{report.label}</strong>
-                      <span>{report.hint}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </section>
+        <div className="reports-tabs" role="tablist">
+          {onglets.map((item) => {
+            const Icone = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={onglet === item.id}
+                className={onglet === item.id ? 'is-active' : ''}
+                onClick={() => { setOnglet(item.id); setError(''); }}
+              >
+                <Icone aria-hidden="true" />
+                {item.label}
+                {item.count ? <em>{item.count}</em> : null}
+              </button>
+            );
+          })}
+        </div>
 
-            <section>
-              <div className="reports-section-line">
-                <h2 className="reports-section-title">Fichiers d’exploitation</h2>
-                <span>{fichiersVisible.length} disponible{fichiersVisible.length > 1 ? 's' : ''}</span>
-              </div>
-              {fichiersVisible.length === 0 ? (
-                <p className="reports-empty">Aucun fichier.</p>
-              ) : (
-                <div className="reports-file-list">
-                  {fichiersVisible.map((report) => (
+        {error && <div className="alert alert-danger reports-alert">{error}</div>}
+
+        {cartes.length > 0 && (
+          <div className="reports-grid">
+            {cartes.map((report) => {
+              const Icone = report.icon;
+              return (
+                <article key={report.id} className="report-tile">
+                  <div className="report-tile-top">
+                    <span className={`report-icon is-${report.tone}`}><Icone aria-hidden="true" /></span>
+                    <span className="report-xlsx">{report.format || 'XLSX'}</span>
+                  </div>
+                  <p className="report-kicker">{report.kicker}</p>
+                  <h3>{report.label}</h3>
+                  <p>{report.detail}</p>
+                  {report.etape && (
+                    <label className="report-field">
+                      Étape
+                      <select value={etape} onChange={(event) => setEtape(event.target.value)} className="form-control">
+                        {ETAPES.map((item) => (
+                          <option key={item.value || 'tous'} value={item.value}>{item.label}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {report.actions ? (
+                    <div className="report-tile-actions">
+                      {report.actions.map((action, index) => (
+                        <button
+                          key={action.id}
+                          type="button"
+                          className={index === 0 ? 'btn btn-primary' : 'btn btn-outline-primary'}
+                          disabled={Boolean(loading)}
+                          onClick={() => telecharger(report, action)}
+                        >
+                          <FaDownload aria-hidden="true" />
+                          {loading === action.id ? 'Préparation…' : action.label}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
                     <button
-                      key={report.id}
                       type="button"
-                      className={selectedId === report.id ? 'report-file is-selected' : 'report-file'}
-                      onClick={() => setSelectedId(report.id)}
+                      className="btn btn-primary"
+                      disabled={Boolean(loading)}
+                      onClick={() => telecharger(report)}
                     >
-                      <span>
-                        <strong>{report.label}</strong>
-                        <em>{report.format}</em>
-                        <small>{report.hint}</small>
-                      </span>
+                      <FaDownload aria-hidden="true" />
+                      {loading === report.id ? 'Préparation…' : 'Télécharger'}
                     </button>
-                  ))}
-                </div>
-              )}
-            </section>
+                  )}
+                </article>
+              );
+            })}
           </div>
+        )}
 
-          <aside className="reports-panel">
-            <section className="reports-panel-card">
-              <div className="reports-panel-head">
-                <h2>Paramètres de l’export</h2>
-                <span>{selected.label}</span>
+        {onglet === 'performance' && (
+          <div className="reports-grid reports-grid-single">
+            <article className="report-tile">
+              <div className="report-tile-top">
+                <span className={`report-icon is-${PERFORMANCE.tone}`}><FaChartLine aria-hidden="true" /></span>
+                <span className="report-xlsx">XLSX</span>
               </div>
-              <p className="reports-panel-note">{selected.note}</p>
-              <div className="reports-chips">
-                {PRESETS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={preset === item.id ? 'is-active' : ''}
-                    onClick={() => applyPreset(item.id)}
+              <p className="report-kicker">{PERFORMANCE.kicker}</p>
+              <h3>{PERFORMANCE.label}</h3>
+              <p>{PERFORMANCE.detail}</p>
+              <div className="report-org">
+                <label className="report-field">
+                  PAM
+                  <select
+                    value={selectedPam}
+                    onChange={(event) => {
+                      setSelectedPam(event.target.value);
+                      setSelectedSam('');
+                      setSelectedEam('');
+                    }}
+                    className="form-control"
                   >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-              <div className="reports-panel-dates">
-                <label>
-                  Date de début
-                  <DatePicker
-                    selected={startDate}
-                    onChange={(date) => {
-                      setPreset('custom');
-                      setStartDate(date);
-                    }}
-                    dateFormat="dd/MM/yyyy"
-                    placeholderText="Début"
-                    className="form-control"
-                    isClearable
-                  />
-                </label>
-                <label>
-                  Date de fin
-                  <DatePicker
-                    selected={endDate}
-                    onChange={(date) => {
-                      setPreset('custom');
-                      setEndDate(date);
-                    }}
-                    dateFormat="dd/MM/yyyy"
-                    placeholderText="Fin"
-                    className="form-control"
-                    isClearable
-                  />
-                </label>
-              </div>
-
-              {selected.etape && (
-                <label className="reports-field">
-                  Étape
-                  <select value={etape} onChange={(event) => setEtape(event.target.value)} className="form-control">
-                    {ETAPES.map((item) => (
-                      <option key={item.value || 'tous'} value={item.value}>{item.label}</option>
+                    <option value="">Tous les PAM</option>
+                    {org.pams.map((pam) => (
+                      <option key={pam._id} value={pam._id}>{pam.nom}</option>
                     ))}
                   </select>
                 </label>
-              )}
-
-              {selected.org && (
-                <>
-                  <label className="reports-field">
-                    PAM
-                    <select
-                      value={selectedPam}
-                      onChange={(event) => {
-                        setSelectedPam(event.target.value);
-                        setSelectedSam('');
-                        setSelectedEam('');
-                      }}
-                      className="form-control"
-                    >
-                      <option value="">Tous les PAM</option>
-                      {org.pams.map((pam) => (
-                        <option key={pam._id} value={pam._id}>{pam.nom}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="reports-field">
-                    SAM
-                    <select
-                      value={selectedSam}
-                      onChange={(event) => {
-                        setSelectedSam(event.target.value);
-                        setSelectedEam('');
-                      }}
-                      className="form-control"
-                    >
-                      <option value="">Tous les SAM</option>
-                      {visibleSams.map((sam) => (
-                        <option key={sam._id} value={sam._id}>{personLabel(sam)}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="reports-field">
-                    Équipe
-                    <select value={selectedEam} onChange={(event) => setSelectedEam(event.target.value)} className="form-control">
-                      <option value="">Toutes les équipes</option>
-                      {visibleEams.map((eam) => (
-                        <option key={eam._id} value={eam._id}>{eam.nom}</option>
-                      ))}
-                    </select>
-                  </label>
-                </>
-              )}
-
-              {selected.actions ? (
-                <div className="reports-actions">
-                  {selected.actions.map((action, index) => (
-                    <button
-                      key={action.id}
-                      type="button"
-                      className={index === 0 ? 'btn btn-primary' : 'btn btn-secondary'}
-                      disabled={Boolean(loading)}
-                      onClick={() => telecharger(action)}
-                    >
-                      <FaDownload aria-hidden="true" />
-                      {loading === action.id ? 'Préparation…' : action.label}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-primary reports-export"
-                  disabled={Boolean(loading)}
-                  onClick={() => telecharger()}
-                >
-                  <FaDownload aria-hidden="true" />
-                  {loading === selected.id ? 'Préparation…' : 'Exporter le fichier'}
-                </button>
-              )}
-              {error && <div className="alert alert-danger">{error}</div>}
-            </section>
-
-            <section className="reports-panel-card">
-              <div className="reports-panel-head">
-                <h2>Téléchargements de cette session</h2>
-                {recents.length > 4 && (
-                  <button type="button" className="reports-link" onClick={() => setVoirTout((value) => !value)}>
-                    {voirTout ? 'Réduire' : 'Voir tout'}
-                  </button>
-                )}
+                <label className="report-field">
+                  SAM
+                  <select
+                    value={selectedSam}
+                    onChange={(event) => {
+                      setSelectedSam(event.target.value);
+                      setSelectedEam('');
+                    }}
+                    className="form-control"
+                  >
+                    <option value="">Tous les SAM</option>
+                    {visibleSams.map((sam) => (
+                      <option key={sam._id} value={sam._id}>{personLabel(sam)}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="report-field">
+                  Équipe
+                  <select value={selectedEam} onChange={(event) => setSelectedEam(event.target.value)} className="form-control">
+                    <option value="">Toutes les équipes</option>
+                    {visibleEams.map((eam) => (
+                      <option key={eam._id} value={eam._id}>{eam.nom}</option>
+                    ))}
+                  </select>
+                </label>
               </div>
-              {recents.length === 0 ? (
-                <p className="reports-empty">Les fichiers exportés pendant cette visite apparaîtront ici.</p>
-              ) : (
-                <ul className="reports-recent">
-                  {recentsVisibles.map((item) => (
-                    <li key={item.id}>
-                      <span>
-                        <strong>{item.name}</strong>
-                        <small>{tailleFichier(item.bytes)} · Téléchargé · {ilYA(item.at)}</small>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </aside>
-        </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={Boolean(loading)}
+                onClick={() => telecharger(PERFORMANCE)}
+              >
+                <FaDownload aria-hidden="true" />
+                {loading === 'performance' ? 'Préparation…' : 'Télécharger'}
+              </button>
+            </article>
+          </div>
+        )}
+
+        {onglet === 'historique' && (
+          <section className="reports-history">
+            {recents.length === 0 ? (
+              <p>Aucun fichier téléchargé pendant cette visite.</p>
+            ) : (
+              <ul>
+                {recents.map((item) => (
+                  <li key={item.id}>
+                    <span className="report-icon is-teal"><FaFileAlt aria-hidden="true" /></span>
+                    <span>
+                      <strong>{item.name}</strong>
+                      <small>{item.label} · {tailleFichier(item.bytes)} · {ilYA(item.at)}</small>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
       </main>
     </div>
   );
