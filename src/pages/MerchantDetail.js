@@ -15,8 +15,90 @@ import { formatRecruiterLabel, getAgentIdFromRecruiterRef } from '../utils/recru
 import { resolveImageUrl } from '../utils/imageUrl';
 import { canSee } from '../utils/portalAccess';
 import './MerchantDetail.css';
-import { FaUser, FaBuilding, FaFileAlt, FaArrowLeft, FaMapMarkerAlt, FaTimes } from 'react-icons/fa';
-import { BiSupport } from 'react-icons/bi';
+import { MapContainer, Marker, Popup } from 'react-leaflet';
+import { MapBaseLayer } from '../components/MapBase';
+import { formatMsisdn } from '../utils/saisie';
+import { FaArrowLeft, FaTimes, FaCheck } from 'react-icons/fa';
+import 'leaflet/dist/leaflet.css';
+import L from 'leaflet';
+
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: require('leaflet/dist/images/marker-icon-2x.png'),
+  iconUrl: require('leaflet/dist/images/marker-icon.png'),
+  shadowUrl: require('leaflet/dist/images/marker-shadow.png'),
+});
+
+function jour(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString('fr-FR');
+}
+
+function jourHeure(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString('fr-FR');
+}
+
+function piecesDu(merchant) {
+  const items = [];
+  if (merchant.photoEnseigneUrl) items.push({ label: 'Photo de l’enseigne', url: merchant.photoEnseigneUrl });
+  const piece = merchant.pieceIdentite || {};
+  if (piece.cniRectoUrl) items.push({ label: 'CNI recto', url: piece.cniRectoUrl });
+  if (piece.cniVersoUrl) items.push({ label: 'CNI verso', url: piece.cniVersoUrl });
+  if (piece.passeportUrl) items.push({ label: piece.type === 'passeport' ? 'Passeport' : 'Pièce d’identité', url: piece.passeportUrl });
+  if (merchant.qrCodePhotoUrl) items.push({ label: 'QR code posé', url: merchant.qrCodePhotoUrl });
+  if (merchant.paymentTestPhotoUrl) items.push({ label: 'Test de paiement', url: merchant.paymentTestPhotoUrl });
+  return items;
+}
+
+function circuitDe(merchant) {
+  const statut = merchant.statut || '';
+  const terrainFait = Boolean(merchant.validatedBySupervisorAt)
+    || ['validé_par_superviseur', 'validé', 'cree', 'livré'].includes(statut);
+  const finaleFait = Boolean(merchant.validatedAt) || ['validé', 'cree', 'livré'].includes(statut);
+  const livre = statut === 'livré' || Boolean(merchant.deliveredAt);
+  const etapeTerrain = merchant.validationEtape === 'cam'
+    ? 'Étape CAM'
+    : merchant.validationEtape === 'pam'
+      ? 'Étape PAM'
+      : 'Étape SAM';
+  let terrainDetail = terrainFait ? (jour(merchant.validatedBySupervisorAt) || 'Fait') : etapeTerrain;
+  if (!terrainFait && statut === 'rejeté') terrainDetail = 'À corriger';
+  if (!terrainFait && statut === STATUT_REJETE_DEFINITIF) terrainDetail = 'Rejet définitif';
+  return [
+    { id: 'enrolement', label: 'Enrôlement', detail: jour(merchant.createdAt) || 'Fait', etat: 'fait' },
+    {
+      id: 'terrain',
+      label: 'Validation terrain',
+      detail: terrainDetail,
+      etat: terrainFait ? 'fait' : 'cours',
+    },
+    {
+      id: 'finale',
+      label: 'Validation finale',
+      detail: finaleFait ? (jour(merchant.validatedAt) || 'Fait') : 'En attente',
+      etat: finaleFait ? 'fait' : (terrainFait ? 'cours' : 'attente'),
+    },
+    {
+      id: 'livraison',
+      label: 'Livraison',
+      detail: livre ? (jour(merchant.deliveredAt) || 'Livré') : 'En attente de livraison',
+      etat: livre ? 'fait' : (finaleFait ? 'cours' : 'attente'),
+    },
+  ];
+}
+
+function envoiCps(merchant) {
+  const status = merchant.cpsIntegration && merchant.cpsIntegration.status;
+  if (status === 'success') return 'Transmise';
+  if (status === 'failed') return 'Échec d’envoi';
+  if (status === 'in_progress') return 'En cours d’envoi';
+  return 'Stockée, pas encore transmise';
+}
 
 const MerchantDetail = () => {
   const { id } = useParams();
@@ -30,6 +112,7 @@ const MerchantDetail = () => {
   const [definitiveReason, setDefinitiveReason] = useState('');
   const [definitiveSubmitting, setDefinitiveSubmitting] = useState(false);
   const [enrolledByLabel, setEnrolledByLabel] = useState('loading');
+  const [onglet, setOnglet] = useState('apercu');
 
   const openImagePreview = (event, url) => {
     event.preventDefault();
@@ -142,6 +225,7 @@ const MerchantDetail = () => {
     if (status === STATUT_REJETE_DEFINITIF) return 'status-badge-rejete-definitif';
     switch (status.toLowerCase()) {
       case 'validé':
+      case 'validé_par_superviseur':
         return 'status-badge-validated';
       case 'cree':
         return 'status-badge-created';
@@ -190,15 +274,6 @@ const MerchantDetail = () => {
     }
   };
 
-  const matrixSlotLabel = (slot) => {
-    if (!slot) return '—';
-    const name = [slot.prenom, slot.nom].filter(Boolean).join(' ') || slot.role || 'Compte';
-    const parts = [name];
-    if (slot.nni) parts.push(`NNI ${slot.nni}`);
-    parts.push(slot.msisdn || 'MSISDN manquant');
-    return parts.join(' — ');
-  };
-
   const DetailItem = ({ label, value }) => (
     <div className="detail-item">
       <span className="detail-label">{label}</span>
@@ -214,29 +289,33 @@ const MerchantDetail = () => {
     <div className="dashboard-layout">
       <Sidebar />
       <main className="main-content-details">
-        <header className="details-header">
-          <div>
+        <button
+          type="button"
+          className="fiche-crumb"
+          onClick={() => navigate(canSee('marchands') ? '/merchants' : '/merchants/pending-validation')}
+        >
+          <FaArrowLeft /> Marchands / Fiche marchand / {merchant.nom}
+        </button>
+        <header className="fiche-head">
+          <div className="fiche-identite">
             <h1 className="merchant-name">{merchant.nom}</h1>
-            <div className="merchant-shortcode">
-              ShortCode: <strong>{merchant.shortCode || '—'}</strong>
-            </div>
+            <p className="merchant-shortcode">ShortCode : <strong>{merchant.shortCode || '—'}</strong></p>
             <div className="header-meta">
               <span className={`status-badge ${getStatusBadge(merchant.statut)}`}>
                 {formatMerchantStatutLabel(merchant.statut)}
               </span>
-              {merchant.statut === 'en attente' && (
-                <span>
-                  {merchant.validationEtape === 'cam'
-                    ? 'Étape CAM'
-                    : merchant.validationEtape === 'pam'
-                      ? 'Étape PAM'
-                      : 'Étape SAM'}
-                </span>
-              )}
-              {merchant.statut === 'rejeté' && <span>À corriger par l&apos;AAM</span>}
-              <span>Date d'enrôlement: {new Date(merchant.createdAt).toLocaleDateString()}</span>
+              <span>Date d’enrôlement : {jour(merchant.createdAt) || '—'}</span>
             </div>
           </div>
+          <ol className="fiche-steps">
+            {circuitDe(merchant).map((etape) => (
+              <li key={etape.id} className={`fiche-step is-${etape.etat}`}>
+                <span className="fiche-step-mark" aria-hidden="true">{etape.etat === 'fait' ? <FaCheck /> : ''}</span>
+                <strong>{etape.label}</strong>
+                <span className="fiche-step-detail">{etape.detail}</span>
+              </li>
+            ))}
+          </ol>
           <div className="details-header-actions">
             {canSee('validation') && canAdminRejectDefinitive(merchant.statut) && (
               <button
@@ -247,7 +326,7 @@ const MerchantDetail = () => {
                 Rejet définitif (admin)
               </button>
             )}
-            <button className="btn-back" onClick={() => navigate(canSee('marchands') ? '/merchants' : '/merchants/pending-validation')}>
+            <button type="button" className="btn-back" onClick={() => navigate(canSee('marchands') ? '/merchants' : '/merchants/pending-validation')}>
               <FaArrowLeft /> Retour à la liste
             </button>
           </div>
@@ -259,64 +338,73 @@ const MerchantDetail = () => {
           </div>
         )}
 
-        <div className="details-grid">
-          {/* General Info Card */}
-          <div className="card-details">
-            <div className="card-header-details">
-              <FaFileAlt className="card-icon" />
-              <h3>Informations générales</h3>
-            </div>
-            <div className="card-body-details">
-              <DetailItem
-                label="Enrôlé par"
-                value={enrolledByLabel === 'loading' ? 'Chargement…' : enrolledByLabel}
-              />
-              {merchant.rejectionReason && (
-                <DetailItem label="Motif de rejet" value={merchant.rejectionReason} />
-              )}
-              <DetailItem label="Fin de validation terrain" value={merchant.validatedBySupervisorAt ? new Date(merchant.validatedBySupervisorAt).toLocaleDateString() : 'N/A'} />
-              <DetailItem label="Date de validation finale" value={merchant.validatedAt ? new Date(merchant.validatedAt).toLocaleDateString() : 'N/A'} />
-              <DetailItem label="Date de livraison" value={merchant.deliveredAt ? new Date(merchant.deliveredAt).toLocaleDateString() : 'en attente de livraison'} />
-            </div>
-          </div>
+        <div className="fiche-tabs" role="tablist">
+          {[
+            ['apercu', 'Vue d’ensemble'],
+            ['entreprise', 'Entreprise et localisation'],
+            ['matrice', 'Matrice MSISDN'],
+            ['operateurs', `Opérateurs (${(merchant.operators || []).length})`],
+            ['pieces', `Pièces jointes (${piecesDu(merchant).length})`],
+          ].map(([idOnglet, label]) => (
+            <button
+              key={idOnglet}
+              type="button"
+              role="tab"
+              aria-selected={onglet === idOnglet}
+              className={onglet === idOnglet ? 'is-active' : ''}
+              onClick={() => setOnglet(idOnglet)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
-          {merchant.commissionMatrix?.capturedAt && (
-            <div className="card-details full-width">
-              <div className="card-header-details">
-                <FaFileAlt className="card-icon" />
-                <h3>Matrice MSISDN</h3>
+        {onglet === 'apercu' && (
+          <div className="fiche-grid">
+            <section className="card-details">
+              <div className="card-header-details"><h3>Informations générales</h3></div>
+              <div className="card-body-details fiche-pairs">
+                <DetailItem label="Enrôlé par" value={enrolledByLabel === 'loading' ? 'Chargement…' : enrolledByLabel} />
+                <DetailItem label="Date d’enrôlement" value={jour(merchant.createdAt)} />
+                <DetailItem label="Fin de validation terrain" value={jour(merchant.validatedBySupervisorAt)} />
+                <DetailItem label="Date de validation finale" value={jour(merchant.validatedAt)} />
+                <DetailItem label="Date de livraison" value={merchant.deliveredAt ? jour(merchant.deliveredAt) : 'En attente de livraison'} />
+                <DetailItem label="Secteur d’activité" value={merchant.secteur} />
+                <DetailItem label="Nature / catégorie" value={[merchant.typeCommerce, merchant.categorie, merchant.taille ? `Taille : ${merchant.taille}` : ''].filter(Boolean).join(' · ')} />
+                <DetailItem label="NIF / RC" value={[merchant.nif, merchant.rc].filter(Boolean).join(' / ')} />
+                {merchant.rejectionReason && <DetailItem label="Motif de rejet" value={merchant.rejectionReason} />}
               </div>
-              <div className="card-body-details grid-col-2">
-                <DetailItem label="Figée le" value={new Date(merchant.commissionMatrix.capturedAt).toLocaleString()} />
-                <DetailItem label="Envoi CPS" value="Stockée, pas encore transmise" />
-                <DetailItem label="Membre 1" value={matrixSlotLabel(merchant.commissionMatrix.aam1)} />
-                <DetailItem label="Membre 2" value={matrixSlotLabel(merchant.commissionMatrix.aam2)} />
-                <DetailItem label="SAM" value={matrixSlotLabel(merchant.commissionMatrix.sam)} />
-                <DetailItem label="CAM" value={matrixSlotLabel(merchant.commissionMatrix.cam)} />
-                <DetailItem label="PAM" value={matrixSlotLabel(merchant.commissionMatrix.pam)} />
+            </section>
+            <MatriceCarte merchant={merchant} />
+            <section className="card-details">
+              <div className="card-header-details"><h3>Informations du gérant</h3></div>
+              <div className="card-body-details fiche-pairs">
+                <DetailItem label="Nom" value={merchant.nomGerant} />
+                <DetailItem label="Prénom" value={merchant.prenomGerant} />
+                <DetailItem label="Téléphone" value={merchant.contact ? formatMsisdn(merchant.contact) : ''} />
+                <DetailItem label="Rôle" value="Gérant principal" />
               </div>
-            </div>
-          )}
-
-          {/* Manager Info Card */}
-          <div className="card-details">
-            <div className="card-header-details">
-              <FaUser className="card-icon" />
-              <h3>Informations du gérant</h3>
-            </div>
-            <div className="card-body-details">
-              <DetailItem label="Nom" value={merchant.nomGerant} />
-              <DetailItem label="Prénom" value={merchant.prenomGerant} />
-            </div>
+            </section>
+            <section className="card-details">
+              <div className="card-header-details"><h3>Localisation</h3></div>
+              <div className="fiche-lieu">
+                <div className="card-body-details fiche-pairs">
+                  <DetailItem label="Région" value={merchant.region} />
+                  <DetailItem label="Moughataa" value={merchant.ville} />
+                  <DetailItem label="Commune" value={merchant.commune} />
+                  <DetailItem label="Localité" value={merchant.localite} />
+                  <DetailItem label="Coordonnées GPS" value={Number.isFinite(Number(merchant.latitude)) ? `${merchant.latitude}, ${merchant.longitude}` : ''} />
+                </div>
+                <FicheCarte latitude={merchant.latitude} longitude={merchant.longitude} nom={merchant.nom} />
+              </div>
+            </section>
           </div>
+        )}
 
-          {/* Company Info Card */}
-          <div className="card-details full-width">
-            <div className="card-header-details">
-              <FaBuilding className="card-icon" />
-              <h3>Informations de l'entreprise</h3>
-            </div>
-            <div className="card-body-details grid-col-2">
+        {onglet === 'entreprise' && (
+          <section className="card-details">
+            <div className="card-header-details"><h3>Entreprise et localisation</h3></div>
+            <div className="card-body-details fiche-pairs">
               <DetailItem label="Secteur" value={merchant.secteur} />
               <DetailItem label="Catégorie" value={merchant.categorie} />
               <DetailItem label="Nature" value={merchant.typeCommerce} />
@@ -324,128 +412,64 @@ const MerchantDetail = () => {
               <DetailItem label="NIF" value={merchant.nif} />
               <DetailItem label="RC" value={merchant.rc} />
               <DetailItem label="Adresse" value={merchant.adresse} />
-              <DetailItem label="Contact" value={merchant.contact} />
+              <DetailItem label="Contact" value={merchant.contact ? formatMsisdn(merchant.contact) : ''} />
+              <DetailItem label="Région" value={merchant.region} />
+              <DetailItem label="Moughataa" value={merchant.ville} />
+              <DetailItem label="Commune" value={merchant.commune} />
+              <DetailItem label="Localité" value={merchant.localite} />
             </div>
-          </div>
-          
-          {/* Location Info Card */}
-          <div className="card-details full-width">
-            <div className="card-header-details">
-              <FaMapMarkerAlt className="card-icon" />
-              <h3>Localisation</h3>
-            </div>
-            <div className="card-body-details grid-col-2">
-                <DetailItem label="Région" value={merchant.region} />
-                <DetailItem label="Moughataa" value={merchant.ville} />
-                <DetailItem label="Commune" value={merchant.commune} />
-                <DetailItem label="Localité" value={merchant.localite} />
-                <DetailItem label="Coordonnées GPS" value={`${merchant.latitude}, ${merchant.longitude}`} />
-            </div>
-          </div>
+          </section>
+        )}
 
-          {/* Operators Info */}
-          {merchant.statut === 'livré' && (
-            <div className="card-details full-width">
-              <div className="card-header-details">
-                <FaFileAlt className="card-icon" />
-                <h3>Informations de livraison</h3>
-              </div>
-              <div className="card-body-details grid-col-2">
-                <DetailItem label="Date de livraison" value={new Date(merchant.deliveredAt).toLocaleDateString()} />
-                <DetailItem label="Agent de livraison" value={merchant.deliveredBy} />
-              </div>
-              <div className="image-gallery-details">
-                {merchant.qrCodePhotoUrl && (
-                  <div
-                    className="image-item-details"
-                    onMouseDown={(e) => openImagePreview(e, merchant.qrCodePhotoUrl)}
-                  >
-                    <h6>Photo du QR code posé</h6>
-                    <img src={resolveImageUrl(merchant.qrCodePhotoUrl)} alt="QR Code" />
-                  </div>
-                )}
-                {merchant.paymentTestPhotoUrl && (
-                  <div
-                    className="image-item-details"
-                    onMouseDown={(e) => openImagePreview(e, merchant.paymentTestPhotoUrl)}
-                  >
-                    <h6>Capture du test de paiement</h6>
-                    <img src={resolveImageUrl(merchant.paymentTestPhotoUrl)} alt="Payment Test" />
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
+        {onglet === 'matrice' && <MatriceCarte merchant={merchant} />}
 
-          {merchant.operators && merchant.operators.length > 0 && (
-            <div className="card-details full-width">
-                <div className="card-header-details">
-                    <BiSupport className="card-icon" />
-                    <h3>Informations des opérateurs</h3>
-                </div>
-                <div className="card-body-details grid-col-2">
-                    {merchant.operators.map((op, index) => (
-                        <div key={index} className="operator-card">
-                            <div className="card-header-details">
-                                <h4>Opérateur {index + 1}</h4>
-                            </div>
-                            <div className="card-body-details">
-                                <DetailItem label="Nom" value={`${op.prenom} ${op.nom}`} />
-                                <DetailItem label="Téléphone" value={op.telephone} />
-                                <DetailItem label="NNI" value={op.nni} />
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            </div>
-          )}
-
-          {/* Attachments Card */}
-          <div className="card-details full-width">
-            <div className="card-header-details">
-              <FaFileAlt className="card-icon" />
-              <h3>Pièces jointes</h3>
-            </div>
+        {onglet === 'operateurs' && (
+          <section className="card-details">
+            <div className="card-header-details"><h3>Opérateurs</h3></div>
             <div className="card-body-details">
-              <div className="image-gallery-details">
-                <div
-                  className="image-item-details"
-                  onMouseDown={(e) => openImagePreview(e, merchant.photoEnseigneUrl)}
-                >
-                  <h6>Photo de l'enseigne</h6>
-                  <img src={resolveImageUrl(merchant.photoEnseigneUrl)} alt="Enseigne" />
+              {(merchant.operators || []).length === 0 ? (
+                <p className="fiche-vide">Aucun opérateur sur ce dossier.</p>
+              ) : (
+                <div className="fiche-operators">
+                  {merchant.operators.map((op, index) => (
+                    <article key={op._id || `${op.nni}-${index}`}>
+                      <h4>Opérateur {index + 1}</h4>
+                      <DetailItem label="Nom" value={`${op.prenom || ''} ${op.nom || ''}`.trim()} />
+                      <DetailItem label="Téléphone" value={op.telephone ? formatMsisdn(op.telephone) : ''} />
+                      <DetailItem label="NNI" value={op.nni} />
+                      {op.shortCode && <DetailItem label="ShortCode" value={op.shortCode} />}
+                    </article>
+                  ))}
                 </div>
-                {merchant.pieceIdentite?.type === 'cni' && (
-                  <>
-                    <div
-                      className="image-item-details"
-                      onMouseDown={(e) => openImagePreview(e, merchant.pieceIdentite.cniRectoUrl)}
-                    >
-                      <h6>CNI Recto</h6>
-                      <img src={resolveImageUrl(merchant.pieceIdentite.cniRectoUrl)} alt="CNI Recto" />
-                    </div>
-                    <div
-                      className="image-item-details"
-                      onMouseDown={(e) => openImagePreview(e, merchant.pieceIdentite.cniVersoUrl)}
-                    >
-                      <h6>CNI Verso</h6>
-                      <img src={resolveImageUrl(merchant.pieceIdentite.cniVersoUrl)} alt="CNI Verso" />
-                    </div>
-                  </>
-                )}
-                {merchant.pieceIdentite?.type === 'passeport' && (
-                  <div
-                    className="image-item-details"
-                    onMouseDown={(e) => openImagePreview(e, merchant.pieceIdentite.passeportUrl)}
-                  >
-                    <h6>Passeport</h6>
-                    <img src={resolveImageUrl(merchant.pieceIdentite.passeportUrl)} alt="Passeport" />
-                  </div>
-                )}
-              </div>
+              )}
             </div>
-          </div>
-        </div>
+          </section>
+        )}
+
+        {onglet === 'pieces' && (
+          <section className="card-details">
+            <div className="card-header-details"><h3>Pièces jointes</h3></div>
+            <div className="card-body-details">
+              {piecesDu(merchant).length === 0 ? (
+                <p className="fiche-vide">Aucune pièce jointe.</p>
+              ) : (
+                <div className="image-gallery-details">
+                  {piecesDu(merchant).map((piece) => (
+                    <button
+                      key={piece.label}
+                      type="button"
+                      className="image-item-details"
+                      onMouseDown={(event) => openImagePreview(event, piece.url)}
+                    >
+                      <h6>{piece.label}</h6>
+                      <img src={resolveImageUrl(piece.url)} alt={piece.label} />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
 
         {modalImage && createPortal(
           <div
@@ -511,5 +535,64 @@ const MerchantDetail = () => {
     </div>
   );
 };
+
+function nomSlot(slot) {
+  if (!slot) return '—';
+  return [slot.prenom, slot.nom].filter(Boolean).join(' ') || slot.role || '—';
+}
+
+function MatriceCarte({ merchant }) {
+  const matrice = merchant.commissionMatrix;
+  const lignes = [
+    ['Membre 1', matrice && matrice.aam1],
+    ['Membre 2', matrice && matrice.aam2],
+    ['SAM', matrice && matrice.sam],
+    ['PAM', matrice && matrice.pam],
+    ['CAM', matrice && matrice.cam],
+  ];
+  return (
+    <section className="card-details">
+      <div className="card-header-details fiche-matrix-head">
+        <h3>Matrice MSISDN</h3>
+        {matrice?.capturedAt && <span>Figée le {jourHeure(matrice.capturedAt)}</span>}
+      </div>
+      <div className="card-body-details">
+        {!matrice?.capturedAt ? (
+          <p className="fiche-vide">Pas encore figée. Elle se fige à l’arrivée en validation finale.</p>
+        ) : (
+          <>
+            <p className={`fiche-cps is-${(merchant.cpsIntegration && merchant.cpsIntegration.status) || 'idle'}`}>
+              Envoi CPS : {envoiCps(merchant)}
+            </p>
+            <div className="fiche-matrix">
+              {lignes.map(([label, slot]) => (
+                <div key={label} className="fiche-matrix-row">
+                  <span>{label}</span>
+                  <strong>{nomSlot(slot)}</strong>
+                  <span>{slot && slot.nni ? `NNI ${slot.nni}` : '—'}</span>
+                  <span>{slot && slot.msisdn ? formatMsisdn(slot.msisdn) : '—'}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function FicheCarte({ latitude, longitude, nom }) {
+  const lat = Number(latitude);
+  const lng = Number(longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return (
+    <MapContainer center={[lat, lng]} zoom={15} scrollWheelZoom={false} className="fiche-map" attributionControl={false}>
+      <MapBaseLayer />
+      <Marker position={[lat, lng]}>
+        <Popup>{nom}</Popup>
+      </Marker>
+    </MapContainer>
+  );
+}
 
 export default MerchantDetail;

@@ -54,6 +54,11 @@ const Direction = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [blocage, setBlocage] = useState('sam');
+  const [productionOuverte, setProductionOuverte] = useState('');
+  const [productionListe, setProductionListe] = useState(null);
+  const [productionChargement, setProductionChargement] = useState(false);
+  const [productionErreur, setProductionErreur] = useState('');
+  const demandeProduction = useRef(0);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
   const [exportOk, setExportOk] = useState('');
@@ -101,6 +106,11 @@ const Direction = () => {
     const load = async () => {
       setLoading(true);
       setError('');
+      demandeProduction.current += 1;
+      setProductionOuverte('');
+      setProductionListe(null);
+      setProductionErreur('');
+      setProductionChargement(false);
       try {
         const token = localStorage.getItem('token');
         if (!token) throw new Error('Authentification requise.');
@@ -133,7 +143,47 @@ const Direction = () => {
     setEndDate(range.end);
   };
 
+  const choisirProduction = async (type) => {
+    if (productionOuverte === type) {
+      demandeProduction.current += 1;
+      setProductionOuverte('');
+      setProductionListe(null);
+      setProductionErreur('');
+      setProductionChargement(false);
+      return;
+    }
+    const ticket = demandeProduction.current + 1;
+    demandeProduction.current = ticket;
+    setProductionOuverte(type);
+    setProductionListe(null);
+    setProductionChargement(true);
+    setProductionErreur('');
+    try {
+      const token = localStorage.getItem('token');
+      const start = new Date(startDate);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(endDate);
+      end.setHours(23, 59, 59, 999);
+      const res = await axios.get(`${API_BASE_URL}/api/direction/production/${type}`, {
+        headers: { 'x-auth-token': token },
+        params: { startDate: start.toISOString(), endDate: end.toISOString() },
+      });
+      if (demandeProduction.current !== ticket) return;
+      setProductionListe(res.data);
+    } catch (err) {
+      if (demandeProduction.current !== ticket) return;
+      setProductionErreur(err.response?.data?.msg || 'Les dossiers de la période n’ont pas pu être chargés.');
+    } finally {
+      if (demandeProduction.current === ticket) setProductionChargement(false);
+    }
+  };
+
   const production = data?.production || {};
+  const productionCartes = [
+    { id: 'enroles', label: 'Enrôlés', vide: 'Aucun enrôlement sur cette période.' },
+    { id: 'crees', label: 'Créés', vide: 'Aucune création sur cette période.' },
+    { id: 'livres', label: 'Livrés', vide: 'Aucune livraison sur cette période.' },
+  ];
   const entonnoir = data?.entonnoir;
   const choisi = data?.blocages?.[blocage] || { total: 0, dossiers: [] };
   const etapes = entonnoir ? [
@@ -187,14 +237,51 @@ const Direction = () => {
           <>
             <section className="direction-section">
               <h2>Production</h2>
-              <p>Ce qui s’est passé sur la période, y compris des dossiers enrôlés avant.</p>
+              <p>Ce qui s’est passé sur la période, y compris des dossiers enrôlés avant. Un clic sur Enrôlés, Créés ou Livrés ouvre ces dossiers.</p>
               <div className="direction-kpis">
-                <Kpi label="Enrôlés" value={production.enroles} />
+                {productionCartes.map((carte) => (
+                  <Kpi
+                    key={carte.id}
+                    label={carte.label}
+                    value={production[carte.id]}
+                    actif={productionOuverte === carte.id}
+                    onClick={() => choisirProduction(carte.id)}
+                  />
+                ))}
                 <Kpi label="Validés terrain" value={production.validesTerrain} />
-                <Kpi label="Créés" value={production.crees} />
-                <Kpi label="Livrés" value={production.livres} />
                 <Kpi label="Renvoyés en correction" value={production.rejetes} />
               </div>
+              {productionOuverte && (
+                <div className="pam-detail">
+                  {productionChargement && <p className="direction-status">Chargement…</p>}
+                  {productionErreur && <div className="alert alert-danger">{productionErreur}</div>}
+                  {productionListe && productionListe.total === 0 && (
+                    <p className="direction-status">{productionCartes.find((carte) => carte.id === productionOuverte)?.vide}</p>
+                  )}
+                  {productionListe && productionListe.total > (productionListe.dossiers || []).length && (
+                    <p className="direction-status">
+                      {nombre(productionListe.dossiers.length)} dossiers, sur {nombre(productionListe.total)}.
+                    </p>
+                  )}
+                  {productionListe && (productionListe.dossiers || []).length > 0 && (
+                    <ul className="blocage-list">
+                      {productionListe.dossiers.map((dossier) => (
+                        <li key={dossier.id}>
+                          <button
+                            type="button"
+                            disabled={!peutOuvrir}
+                            onClick={() => peutOuvrir && navigate(`/merchants/${dossier.id}`)}
+                          >
+                            <strong>{dossier.nom}</strong>
+                            <span>{dossier.lieu || 'Lieu non renseigné'}</span>
+                            <em>{dossier.equipe || 'Aucune équipe'}</em>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
             </section>
 
             <section className="direction-section">
@@ -582,12 +669,25 @@ function Sams({ data, finPeriode, peutOuvrir, onOuvrirDossier }) {
   );
 }
 
-function Kpi({ label, value }) {
+function Kpi({ label, value, actif, onClick }) {
+  if (!onClick) {
+    return (
+      <article className="kpi">
+        <span>{label}</span>
+        <strong>{nombre(value)}</strong>
+      </article>
+    );
+  }
   return (
-    <article className="kpi">
+    <button
+      type="button"
+      className={actif ? 'kpi-button is-active' : 'kpi-button'}
+      aria-pressed={!!actif}
+      onClick={onClick}
+    >
       <span>{label}</span>
       <strong>{nombre(value)}</strong>
-    </article>
+    </button>
   );
 }
 

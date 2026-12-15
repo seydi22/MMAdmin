@@ -108,7 +108,7 @@ const Dashboard = () => {
           <h1>Dashboard</h1>
           <div className="user-info">{userRole === 'backoffice' ? 'Back-office' : 'Administrateur central'}</div>
         </header>
-        {(canSee('direction') || canSee('dashboard')) && (
+        {canSee('direction') && (
           <PointDuMatin
             onOpen={() => navigate('/direction')}
             peutOuvrir={canSee('marchands') || canSee('validation')}
@@ -209,6 +209,8 @@ function PointDuMatin({ onOpen, peutOuvrir, onDossier }) {
   const [equipesOuvertes, setEquipesOuvertes] = useState(false);
   const [moughataasOuvertes, setMoughataasOuvertes] = useState(false);
   const [wilayasOuvertes, setWilayasOuvertes] = useState(false);
+  const [pamsActifsOuverts, setPamsActifsOuverts] = useState(false);
+  const [equipesActivesOuvertes, setEquipesActivesOuvertes] = useState(false);
   const [renvoisOuverts, setRenvoisOuverts] = useState(false);
   const [alertesOuvertes, setAlertesOuvertes] = useState(false);
   const [delaiOuvert, setDelaiOuvert] = useState(false);
@@ -398,6 +400,8 @@ function PointDuMatin({ onOpen, peutOuvrir, onDossier }) {
   const equipesVides = point?.equipesVides || { total: 0, lignes: [] };
   const moughataasVides = point?.moughataasVides || { total: 0, vides: 0, lignes: [] };
   const wilayas = point?.wilayas || { total: 0, premiere: null, lignes: [] };
+  const pamsActifs = point?.pamsActifs || { total: 0, premiere: null, lignes: [] };
+  const equipesActives = point?.equipesActives || { total: 0, premiere: null, lignes: [] };
   const production = point?.production || {};
   const renvois = point?.renvois || { renvoyes: 0, taux: null, total: 0, pams: [] };
   const alertesMatin = point?.alertes || { total: 0, comptes: 0, pams: [] };
@@ -505,6 +509,26 @@ function PointDuMatin({ onOpen, peutOuvrir, onDossier }) {
             <span>Wilaya la plus active</span>
             <strong>{wilayas.premiere ? wilayas.premiere.nom : '—'}</strong>
             <em>{wilayas.premiere ? `${nombrePoint(wilayas.premiere.enroles)} enrôlés` : 'Aucune wilaya ce mois'}</em>
+          </button>
+          <button
+            type="button"
+            className={pamsActifsOuverts ? 'is-active' : ''}
+            aria-pressed={pamsActifsOuverts}
+            onClick={() => setPamsActifsOuverts((ouvert) => !ouvert)}
+          >
+            <span>PAM le plus actif</span>
+            <strong>{pamsActifs.premiere ? pamsActifs.premiere.nom : '—'}</strong>
+            <em>{pamsActifs.premiere ? `${nombrePoint(pamsActifs.premiere.enroles)} enrôlés` : 'Aucun PAM ce mois'}</em>
+          </button>
+          <button
+            type="button"
+            className={equipesActivesOuvertes ? 'is-active' : ''}
+            aria-pressed={equipesActivesOuvertes}
+            onClick={() => setEquipesActivesOuvertes((ouvert) => !ouvert)}
+          >
+            <span>Équipe la plus active</span>
+            <strong>{equipesActives.premiere ? equipesActives.premiere.nom : '—'}</strong>
+            <em>{equipesActives.premiere ? `${nombrePoint(equipesActives.premiere.enroles)} enrôlés` : 'Aucune équipe ce mois'}</em>
           </button>
           <button
             type="button"
@@ -811,6 +835,56 @@ function PointDuMatin({ onOpen, peutOuvrir, onDossier }) {
                 {(wilayas.lignes || []).map((ligne) => (
                   <li key={ligne.nom}>
                     <strong>{ligne.nom}</strong>
+                    <span>{nombrePoint(ligne.enroles)} enrôlés · {nombrePoint(ligne.crees)} créés · {nombrePoint(ligne.livres)} livrés</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
+      {point && pamsActifsOuverts && (
+        <section className="morning-block">
+          <h3 className="morning-hier">PAM</h3>
+          {pamsActifs.total === 0 ? (
+            <p className="delay-empty">Aucun PAM ce mois.</p>
+          ) : (
+            <>
+              {pamsActifs.total > (pamsActifs.lignes || []).length && (
+                <p className="delay-empty">
+                  {nombrePoint(pamsActifs.lignes.length)} PAM, sur {nombrePoint(pamsActifs.total)}.
+                </p>
+              )}
+              <ul className="morning-quiet">
+                {(pamsActifs.lignes || []).map((ligne) => (
+                  <li key={ligne.nom}>
+                    <strong>{ligne.nom}</strong>
+                    <span>{nombrePoint(ligne.enroles)} enrôlés · {nombrePoint(ligne.crees)} créés · {nombrePoint(ligne.livres)} livrés</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
+      {point && equipesActivesOuvertes && (
+        <section className="morning-block">
+          <h3 className="morning-hier">Équipes actives</h3>
+          {equipesActives.total === 0 ? (
+            <p className="delay-empty">Aucune équipe ce mois.</p>
+          ) : (
+            <>
+              {equipesActives.total > (equipesActives.lignes || []).length && (
+                <p className="delay-empty">
+                  {nombrePoint(equipesActives.lignes.length)} équipes, sur {nombrePoint(equipesActives.total)}.
+                </p>
+              )}
+              <ul className="morning-quiet">
+                {(equipesActives.lignes || []).map((ligne) => (
+                  <li key={ligne.id || ligne.nom}>
+                    <strong>{ligne.nom}</strong>
+                    <span>{ligne.commune || 'Commune non renseignée'}</span>
+                    <em>{ligne.sam} · {ligne.pam}</em>
                     <span>{nombrePoint(ligne.enroles)} enrôlés · {nombrePoint(ligne.crees)} créés · {nombrePoint(ligne.livres)} livrés</span>
                   </li>
                 ))}
