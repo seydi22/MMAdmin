@@ -497,15 +497,18 @@ function PointDuMatin({ onOpen, peutOuvrir, onDossier }) {
   return (
     <section className="morning">
       <div className="morning-head">
-        <h2>Point du matin</h2>
+        <div>
+          <h2>Point du matin</h2>
+          <p>L’état du réseau ce mois-ci. Une carte s’ouvre pour voir le détail.</p>
+        </div>
         <button type="button" className="morning-open" onClick={onOpen}>Ouvrir la direction</button>
       </div>
       {erreur && <p className="delay-empty">{erreur}</p>}
       {!point && !erreur && <p className="delay-empty">Chargement…</p>}
       {point && (
-        <section className="morning-block">
-          <h3 className="morning-hier">Ce mois</h3>
-          <div className="morning-grid">
+        <section className="morning-group">
+          <h3 className="morning-label">Production du mois</h3>
+          <div className="morning-grid is-production">
             {[
               ['enroles', 'Enrôlés'],
               ['validesTerrain', 'Validés terrain'],
@@ -530,7 +533,10 @@ function PointDuMatin({ onOpen, peutOuvrir, onDossier }) {
         </section>
       )}
       {point && (
-        <div className="morning-grid">
+        <div className="morning-groups">
+        <section className="morning-group">
+        <h3 className="morning-label">Objectifs</h3>
+        <div className="morning-grid is-goal">
           <button type="button" onClick={onOpen}>
             <span>Réseau{reseau.label ? ` · ${reseau.label}` : ''}</span>
             <strong>{cible ? `${nombrePoint(reseau.realise)} / ${nombrePoint(reseau.objectif)}` : nombrePoint(reseau.realise)}</strong>
@@ -539,6 +545,11 @@ function PointDuMatin({ onOpen, peutOuvrir, onDossier }) {
           </button>
           <HorizonMatin titre="6 mois" horizon={reseau.semestre} onOpen={onOpen} />
           <HorizonMatin titre="Année" horizon={reseau.annee} onOpen={onOpen} />
+        </div>
+        </section>
+        <section className="morning-group">
+        <h3 className="morning-label">Points de vigilance</h3>
+        <div className="morning-grid is-warn">
           <button type="button" onClick={onOpen}>
             <span>En attente + de 24 h</span>
             <strong>{nombrePoint(point.blocages)}</strong>
@@ -581,6 +592,11 @@ function PointDuMatin({ onOpen, peutOuvrir, onDossier }) {
             <strong>{nombrePoint(point.moughataas)}</strong>
             <em>ce mois</em>
           </button>
+        </div>
+        </section>
+        <section className="morning-group">
+        <h3 className="morning-label">Classements du mois</h3>
+        <div className="morning-grid is-rank">
           <button
             type="button"
             className={wilayasOuvertes ? 'is-active' : ''}
@@ -611,6 +627,11 @@ function PointDuMatin({ onOpen, peutOuvrir, onDossier }) {
             <strong>{equipesActives.premiere ? equipesActives.premiere.nom : '—'}</strong>
             <em>{equipesActives.premiere ? `${nombrePoint(equipesActives.premiere.enroles)} enrôlés` : 'Aucune équipe ce mois'}</em>
           </button>
+        </div>
+        </section>
+        <section className="morning-group">
+        <h3 className="morning-label">Qualité et risques</h3>
+        <div className="morning-grid is-risk">
           <button
             type="button"
             className={samOuvert ? 'is-active' : ''}
@@ -645,6 +666,8 @@ function PointDuMatin({ onOpen, peutOuvrir, onDossier }) {
             <strong>{nombrePoint(alertesMatin.total)}</strong>
             <em>alertes ouvertes</em>
           </button>
+        </div>
+        </section>
         </div>
       )}
       {point && renvoisOuverts && (
