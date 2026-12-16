@@ -56,23 +56,25 @@ const RecentActivityLogs = () => {
 
   return (
     <div className="recent-activity-widget card">
-      <div className="card-header">
-        <h3>Activité Récente</h3>
+      <div className="card-header dash-activity-head">
+        <h3>Activité récente</h3>
+        <Link to="/admin/logs">Voir tout l’historique</Link>
       </div>
-      <ul className="list-group list-group-flush">
-        {logs.map(log => (
-          <li key={log._id} className="list-group-item">
-            <div className="d-flex justify-content-between">
-              <span>{log.matricule} · {log.action}</span>
-              <span className="text-muted">{formatRelativeTime(log.createdAt)}</span>
-            </div>
-            {log.cible && <div className="text-muted">{log.cible}</div>}
-          </li>
-        ))}
-      </ul>
-      <div className="card-footer text-center">
-        <Link to="/admin/logs" className="btn btn-primary">Voir tout l'historique</Link>
-      </div>
+      {logs.length === 0 ? (
+        <p className="delay-empty">Aucune activité récente.</p>
+      ) : (
+        <ul className="dash-timeline">
+          {logs.map(log => (
+            <li key={log._id}>
+              <div>
+                <strong>{log.action}</strong>
+                <span>{log.matricule}{log.cible ? ` · ${log.cible}` : ''}</span>
+              </div>
+              <time>{formatRelativeTime(log.createdAt)}</time>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 };

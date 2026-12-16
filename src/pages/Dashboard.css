@@ -24,6 +24,254 @@
   font-weight: 500;
 }
 
+.dash-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.dash-header h1 {
+  margin: 0;
+  color: #1f2937;
+  font-size: 1.7rem;
+}
+
+.dash-header p {
+  margin: 0.2rem 0 0;
+  color: #64748b;
+}
+
+.dash-user {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.35rem 0.8rem 0.35rem 0.35rem;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+}
+
+.dash-user span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #0063a8;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.dash-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 1rem;
+}
+
+.dash-kpi {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  width: 100%;
+  padding: 1rem 1.05rem 0.95rem;
+  border: 1px solid #e8edf3;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+
+button.dash-kpi {
+  cursor: pointer;
+}
+
+.dash-kpi strong {
+  font-size: 1.8rem;
+  line-height: 1.1;
+  color: #1f2937;
+}
+
+.dash-kpi-label {
+  color: #64748b;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.dash-kpi em {
+  color: #64748b;
+  font-style: normal;
+  font-size: 0.78rem;
+}
+
+.dash-kpi-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 0.45rem;
+  border-radius: 12px;
+}
+
+.dash-analyse {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(280px, 0.9fr);
+  gap: 0.9rem;
+  margin-bottom: 1.1rem;
+}
+
+.dash-card,
+.dash-suite,
+.dash-bloc {
+  background: #fff;
+  border: 1px solid #e8edf3;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+  padding: 1rem 1.1rem 1.1rem;
+}
+
+.dash-bloc {
+  margin-bottom: 1.1rem;
+}
+
+.dash-card h2,
+.dash-suite h2,
+.dash-bloc h2 {
+  margin: 0 0 0.85rem;
+  font-size: 1.02rem;
+  color: #1f2937;
+}
+
+.dash-donut-row {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+}
+
+.dash-donut {
+  flex: 0 0 168px;
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
+.dash-donut div {
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.dash-donut strong {
+  font-size: 1.25rem;
+  color: #1f2937;
+}
+
+.dash-donut span,
+.dash-donut-row em {
+  color: #64748b;
+  font-size: 0.75rem;
+  font-style: normal;
+}
+
+.dash-donut-row ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+}
+
+.dash-donut-row li {
+  display: grid;
+  grid-template-columns: 10px 1fr auto auto;
+  gap: 0.45rem;
+  align-items: center;
+  margin-bottom: 0.4rem;
+  font-size: 0.86rem;
+}
+
+.dash-donut-row i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.dash-suite .stats-grid {
+  margin: 0;
+}
+
+.dash-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0.2rem 1rem 0.8rem;
+}
+
+.dash-timeline li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0 0.75rem 0.9rem;
+  border-left: 2px solid #e8edf3;
+}
+
+.dash-timeline strong,
+.dash-timeline span {
+  display: block;
+}
+
+.dash-timeline span,
+.dash-timeline time {
+  color: #64748b;
+  font-size: 0.82rem;
+}
+
+.dash-activity-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dash-activity-head a {
+  color: #f36b21;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+@media (max-width: 1100px) {
+  .dash-kpis,
+  .dash-analyse {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .dash-header,
+  .dash-donut-row,
+  .dash-timeline li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .dash-kpis,
+  .dash-analyse {
+    grid-template-columns: 1fr;
+  }
+}
+
 .morning {
   margin-bottom: var(--spacing-lg);
 }

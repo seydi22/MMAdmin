@@ -104,42 +104,63 @@ const Dashboard = () => {
     <div className="dashboard-layout">
       <Sidebar />
       <main className="main-content">
-        <header className="main-header">
-          <h1>Dashboard</h1>
-          <div className="user-info">{userRole === 'backoffice' ? 'Back-office' : 'Administrateur central'}</div>
+        <header className="dash-header">
+          <div>
+            <h1>Dashboard</h1>
+            <p>Vue globale de l’activité Moov Money.</p>
+          </div>
+          <div className="dash-user">
+            <span>{userRole === 'backoffice' ? 'BO' : 'AD'}</span>
+            <strong>{userRole === 'backoffice' ? 'Back-office' : 'Administrateur central'}</strong>
+          </div>
         </header>
-        {canSee('direction') && (
-          <PointDuMatin
-            onOpen={() => navigate('/direction')}
-            peutOuvrir={canSee('marchands') || canSee('validation')}
-            onDossier={(id) => navigate(`/merchants/${id}`)}
-          />
-        )}
-
         {fraudesOuvertes > 0 && canSee('anti-fraude') && (
           <button type="button" className="delay-banner fraude-banner" onClick={() => navigate('/anti-fraude')}>
             {fraudesOuvertes} alerte{fraudesOuvertes > 1 ? 's' : ''} anti-fraude : des photos se ressemblent. Ouvrir la revue.
           </button>
         )}
 
-        {voirDashboard('dashboard-organisation') && (
-          <div className="stats-grid">
-            <StatsCards title="PAM" value={stats?.pams || 0} icon={<FontAwesomeIcon icon={faSitemap} />} onClick={canSee('organisation') ? () => navigate('/organisation') : undefined} className={canSee('organisation') ? 'clickable' : ''} />
-            <StatsCards title="SAM" value={stats?.sams || 0} icon={<FontAwesomeIcon icon={faSitemap} />} onClick={canSee('organisation') ? () => navigate('/organisation') : undefined} className={canSee('organisation') ? 'clickable' : ''} />
-            <StatsCards title="CAM" value={stats?.cams || 0} icon={<FontAwesomeIcon icon={faSitemap} />} onClick={canSee('organisation') ? () => navigate('/organisation') : undefined} className={canSee('organisation') ? 'clickable' : ''} />
-            <StatsCards title="Équipes" value={stats?.equipes || 0} icon={<FontAwesomeIcon icon={faUsers} />} onClick={canSee('organisation') ? () => navigate('/organisation') : undefined} className={canSee('organisation') ? 'clickable' : ''} />
-          </div>
-        )}
         {voirDashboard('dashboard-marchands') && (
-          <div className="stats-grid">
-            <StatsCards title="Marchands" value={stats?.totalMerchants || 0} icon={<FontAwesomeIcon icon={faStore} />} onClick={canSee('marchands') ? () => navigate('/merchants') : undefined} className={canSee('marchands') ? 'clickable' : ''} />
-            <StatsCards title="En validation terrain" value={stats?.enValidation || 0} icon={<FontAwesomeIcon icon={faClock} />} />
-            <StatsCards title="Validé par superviseur" value={stats?.validationFinale || 0} icon={<FontAwesomeIcon icon={faHourglassHalf} />} onClick={canSee('validation') ? () => navigate('/merchants/pending-validation') : undefined} className={canSee('validation') ? 'clickable' : ''} />
-            <StatsCards title="Créé" value={stats?.crees || 0} icon={<FontAwesomeIcon icon={faCheck} />} />
-            <StatsCards title="À corriger" value={stats?.aCorriger || 0} icon={<FontAwesomeIcon icon={faEdit} />} />
-            <StatsCards title="Livré" value={stats?.livré || 0} icon={<FontAwesomeIcon icon={faCheckCircle} />} />
-            <StatsCards title="Rejeté définitivement" value={stats?.rejeteDefinitif || 0} icon={<FontAwesomeIcon icon={faBan} />} />
-          </div>
+          <>
+            <div className="dash-kpis">
+              <Kpi titre="Marchands enrôlés" valeur={stats.totalMerchants || 0} couleur="#0063A8" icone={faStore} onClick={canSee('marchands') ? () => navigate('/merchants') : undefined} />
+              <Kpi titre="Créés" valeur={stats.crees || 0} couleur="#16A34A" icone={faCheck} />
+              <Kpi titre="En validation terrain" valeur={stats.enValidation || 0} couleur="#F36B21" icone={faClock} />
+              <Kpi titre="Rejetés" valeur={(stats.aCorriger || 0) + (stats.rejeteDefinitif || 0)} couleur="#DC2626" icone={faBan} detail={`${stats.aCorriger || 0} à corriger · ${stats.rejeteDefinitif || 0} définitifs`} />
+            </div>
+            <section className="dash-analyse">
+              <Repartition stats={stats} />
+              <div className="dash-suite">
+                <h2>Autres statuts</h2>
+                <div className="stats-grid">
+                  <StatsCards title="Validé par superviseur" value={stats.validationFinale || 0} icon={<FontAwesomeIcon icon={faHourglassHalf} />} onClick={canSee('validation') ? () => navigate('/merchants/pending-validation') : undefined} className={canSee('validation') ? 'clickable' : ''} />
+                  <StatsCards title="Livré" value={stats.livré || 0} icon={<FontAwesomeIcon icon={faCheckCircle} />} />
+                  <StatsCards title="À corriger" value={stats.aCorriger || 0} icon={<FontAwesomeIcon icon={faEdit} />} />
+                  <StatsCards title="Rejeté définitivement" value={stats.rejeteDefinitif || 0} icon={<FontAwesomeIcon icon={faBan} />} />
+                </div>
+              </div>
+            </section>
+          </>
+        )}
+
+        {voirDashboard('dashboard-organisation') && (
+          <section className="dash-bloc">
+            <h2>Réseau</h2>
+            <div className="stats-grid">
+              <StatsCards title="PAM" value={stats?.pams || 0} icon={<FontAwesomeIcon icon={faSitemap} />} onClick={canSee('organisation') ? () => navigate('/organisation') : undefined} className={canSee('organisation') ? 'clickable' : ''} />
+              <StatsCards title="SAM" value={stats?.sams || 0} icon={<FontAwesomeIcon icon={faSitemap} />} onClick={canSee('organisation') ? () => navigate('/organisation') : undefined} className={canSee('organisation') ? 'clickable' : ''} />
+              <StatsCards title="CAM" value={stats?.cams || 0} icon={<FontAwesomeIcon icon={faSitemap} />} onClick={canSee('organisation') ? () => navigate('/organisation') : undefined} className={canSee('organisation') ? 'clickable' : ''} />
+              <StatsCards title="Équipes" value={stats?.equipes || 0} icon={<FontAwesomeIcon icon={faUsers} />} onClick={canSee('organisation') ? () => navigate('/organisation') : undefined} className={canSee('organisation') ? 'clickable' : ''} />
+            </div>
+          </section>
+        )}
+
+        {canSee('direction') && (
+          <PointDuMatin
+            onOpen={() => navigate('/direction')}
+            peutOuvrir={canSee('marchands') || canSee('validation')}
+            onDossier={(id) => navigate(`/merchants/${id}`)}
+          />
         )}
 
         {voirDashboard('dashboard-alertes') && (
@@ -167,6 +188,66 @@ const Dashboard = () => {
     </div>
   );
 };
+
+function Kpi({ titre, valeur, couleur, icone, detail, onClick }) {
+  const Tag = onClick ? 'button' : 'div';
+  return (
+    <Tag type={onClick ? 'button' : undefined} className="dash-kpi" onClick={onClick}>
+      <span className="dash-kpi-icon" style={{ background: `${couleur}18`, color: couleur }}>
+        <FontAwesomeIcon icon={icone} />
+      </span>
+      <span className="dash-kpi-label">{titre}</span>
+      <strong>{new Intl.NumberFormat('fr-FR').format(valeur || 0)}</strong>
+      {detail && <em>{detail}</em>}
+    </Tag>
+  );
+}
+
+function Repartition({ stats }) {
+  const parts = [
+    { label: 'Créés', value: stats.crees || 0, color: '#0063A8' },
+    { label: 'Livrés', value: stats.livré || 0, color: '#16A34A' },
+    { label: 'En validation terrain', value: stats.enValidation || 0, color: '#F36B21' },
+    { label: 'Validé par superviseur', value: stats.validationFinale || 0, color: '#7C3AED' },
+    { label: 'À corriger', value: stats.aCorriger || 0, color: '#DC2626' },
+    { label: 'Rejeté définitivement', value: stats.rejeteDefinitif || 0, color: '#7F1D1D' },
+  ];
+  const total = parts.reduce((sum, part) => sum + part.value, 0);
+  const principal = parts.reduce((best, part) => (part.value > best.value ? part : best), parts[0]);
+  let cursor = 0;
+  const stops = parts.filter((part) => part.value > 0).map((part) => {
+    const start = (cursor / total) * 100;
+    cursor += part.value;
+    return `${part.color} ${start}% ${(cursor / total) * 100}%`;
+  });
+  return (
+    <section className="dash-card">
+      <h2>Répartition par statut</h2>
+      {total === 0 ? (
+        <p className="delay-empty">Aucun marchand pour le moment.</p>
+      ) : (
+        <div className="dash-donut-row">
+          <div className="dash-donut" style={{ background: `conic-gradient(${stops.join(', ')})` }}>
+            <div>
+              <strong>{((principal.value / total) * 100).toFixed(1)}%</strong>
+              <span>{principal.label}</span>
+            </div>
+          </div>
+          <ul>
+            {parts.map((part) => (
+              <li key={part.label}>
+                <i style={{ background: part.color }} />
+                <span>{part.label}</span>
+                <strong>{new Intl.NumberFormat('fr-FR').format(part.value)}</strong>
+                <em>{((part.value / total) * 100).toFixed(1)}%</em>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
 
 const RYTHME_POINT = {
   avance: 'En avance',
