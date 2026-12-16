@@ -3,9 +3,9 @@ import ReactDOM from 'react-dom/client';
 import './styles/design-system.css';
 import { applyTheme, readTheme } from './utils/theme';
 import App from './App';
+import reportWebVitals from './reportWebVitals';
 
 applyTheme(readTheme());
-import reportWebVitals from './reportWebVitals';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
