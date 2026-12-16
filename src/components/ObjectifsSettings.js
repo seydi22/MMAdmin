@@ -14,6 +14,10 @@ const ObjectifsSettings = () => {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [equipes, setEquipes] = useState([]);
+  const [joursMessage, setJoursMessage] = useState('');
+  const [joursError, setJoursError] = useState('');
+  const [joursSaving, setJoursSaving] = useState(false);
 
   useEffect(() => {
     let ignore = false;
@@ -21,8 +25,16 @@ const ObjectifsSettings = () => {
       setLoading(true);
       setError('');
       try {
-        const res = await api.get('/api/objectifs');
+        const [res, jours] = await Promise.all([
+          api.get('/api/objectifs'),
+          api.get('/api/objectifs/equipes'),
+        ]);
         if (ignore) return;
+        const liste = (jours.data && jours.data.equipes) || [];
+        setEquipes(liste.map((equipe) => ({
+          ...equipe,
+          saisie: equipe.objectifJour == null ? '' : String(equipe.objectifJour),
+        })));
         const data = res.data || {};
         if (data.indicateurs && data.indicateurs.length) setIndicateurs(data.indicateurs);
         setForm({
@@ -72,9 +84,35 @@ const ObjectifsSettings = () => {
     }
   };
 
+  const enregistrerJours = async (event) => {
+    event.preventDefault();
+    setJoursSaving(true);
+    setJoursMessage('');
+    setJoursError('');
+    try {
+      const res = await api.put('/api/objectifs/equipes', {
+        equipes: equipes.map((equipe) => ({
+          id: equipe.id,
+          objectifJour: equipe.saisie === '' ? null : equipe.saisie,
+        })),
+      });
+      const liste = (res.data && res.data.equipes) || [];
+      setEquipes(liste.map((equipe) => ({
+        ...equipe,
+        saisie: equipe.objectifJour == null ? '' : String(equipe.objectifJour),
+      })));
+      setJoursMessage('Objectifs du jour enregistrés.');
+    } catch (err) {
+      setJoursError(err.response?.data?.msg || 'L’enregistrement a échoué.');
+    } finally {
+      setJoursSaving(false);
+    }
+  };
+
   if (loading) return <p className="settings-note">Chargement des objectifs…</p>;
 
   return (
+    <>
     <form className="settings-form" onSubmit={enregistrer}>
       <div className="settings-field">
         <label htmlFor="objectif-indicateur">Ce que l’objectif compte</label>
@@ -105,6 +143,47 @@ const ObjectifsSettings = () => {
         </button>
       </div>
     </form>
+    <form className="settings-form objectif-jours" onSubmit={enregistrerJours}>
+      <h3>Objectif du jour</h3>
+      <p className="settings-note">Nombre d’enrôlements attendus aujourd’hui pour cette équipe. Une case vide retire la cible. L’accueil de l’équipe compare ses enrôlements du jour à ce chiffre.</p>
+      {equipes.length === 0 ? (
+        <p className="settings-note">Aucune équipe active.</p>
+      ) : (
+        <div className="objectif-equipes">
+          {equipes.map((equipe) => (
+            <label className="objectif-equipe" key={equipe.id}>
+              <span>
+                <strong>{equipe.nom}</strong>
+                {equipe.pam ? <em>{equipe.pam}</em> : null}
+              </span>
+              <input
+                className="form-control"
+                type="number"
+                min="1"
+                step="1"
+                inputMode="numeric"
+                aria-label={`Objectif du jour de ${equipe.nom}`}
+                value={equipe.saisie}
+                onChange={(event) => {
+                  const saisie = event.target.value;
+                  setEquipes((current) => current.map((item) => (
+                    item.id === equipe.id ? { ...item, saisie } : item
+                  )));
+                }}
+              />
+            </label>
+          ))}
+        </div>
+      )}
+      {joursError && <p className="settings-alert settings-alert-error">{joursError}</p>}
+      {joursMessage && <p className="settings-alert settings-alert-ok">{joursMessage}</p>}
+      <div className="settings-actions">
+        <button type="submit" className="btn btn-primary" disabled={joursSaving || equipes.length === 0}>
+          {joursSaving ? 'Enregistrement…' : 'Enregistrer les objectifs du jour'}
+        </button>
+      </div>
+    </form>
+    </>
   );
 };
 

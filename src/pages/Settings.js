@@ -302,9 +302,9 @@ const Settings = () => {
 
                     {section === 'objectifs' && isCentral && (
                         <section className="settings-panel">
-                            <h2>Objectifs du mois</h2>
+                            <h2>Objectifs</h2>
                             <p className="settings-hint">
-                                Trois chiffres, les mêmes pour chaque PAM : le mois, les six mois et l’année. La page Direction montre où en est chacun.
+                                Le mois, les six mois et l’année sont les mêmes pour chaque PAM. L’objectif du jour est un nombre d’enrôlements, propre à chaque équipe.
                             </p>
                             <ObjectifsSettings />
                         </section>
