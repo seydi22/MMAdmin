@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../services/api';
-import { FaEye, FaEyeSlash } from 'react-icons/fa';
+import { FaEye, FaEyeSlash, FaKey, FaMobileAlt, FaBullseye, FaUserShield, FaBoxes } from 'react-icons/fa';
 import Sidebar from '../components/Sidebar';
 import ComptesBackoffice from './ComptesBackoffice';
 import ComptesLogistique from './ComptesLogistique';
@@ -213,16 +213,22 @@ const Settings = () => {
                             className={section === 'compte' ? 'is-active' : ''}
                             onClick={() => openSection('compte')}
                         >
-                            <strong>Compte</strong>
-                            <span>Mot de passe de connexion</span>
+                            <FaKey />
+                            <span className="settings-nav-copy">
+                                <strong>Compte</strong>
+                                <span>Mot de passe de connexion</span>
+                            </span>
                         </button>
                         <button
                             type="button"
                             className={section === 'application' ? 'is-active' : ''}
                             onClick={() => openSection('application')}
                         >
-                            <strong>Application terrain</strong>
-                            <span>Version minimale et lien de mise à jour</span>
+                            <FaMobileAlt />
+                            <span className="settings-nav-copy">
+                                <strong>Application terrain</strong>
+                                <span>Version minimale et lien de mise à jour</span>
+                            </span>
                         </button>
                         {isCentral && (
                             <button
@@ -230,8 +236,11 @@ const Settings = () => {
                                 className={section === 'objectifs' ? 'is-active' : ''}
                                 onClick={() => openSection('objectifs')}
                             >
-                                <strong>Objectifs</strong>
-                                <span>Même cible pour tous les PAM</span>
+                                <FaBullseye />
+                                <span className="settings-nav-copy">
+                                    <strong>Objectifs</strong>
+                                    <span>Même cible pour tous les PAM</span>
+                                </span>
                             </button>
                         )}
                         {isCentral && (
@@ -240,8 +249,11 @@ const Settings = () => {
                                 className={section === 'backoffice' ? 'is-active' : ''}
                                 onClick={() => openSection('backoffice')}
                             >
-                                <strong>Comptes back-office</strong>
-                                <span>Accès limités au portail</span>
+                                <FaUserShield />
+                                <span className="settings-nav-copy">
+                                    <strong>Comptes back-office</strong>
+                                    <span>Accès limités au portail</span>
+                                </span>
                             </button>
                         )}
                         {isCentral && (
@@ -250,8 +262,11 @@ const Settings = () => {
                                 className={section === 'logistique' ? 'is-active' : ''}
                                 onClick={() => openSection('logistique')}
                             >
-                                <strong>Comptes logistique</strong>
-                                <span>Gestionnaires du parc matériel</span>
+                                <FaBoxes />
+                                <span className="settings-nav-copy">
+                                    <strong>Comptes logistique</strong>
+                                    <span>Gestionnaires du parc matériel</span>
+                                </span>
                             </button>
                         )}
                     </nav>
@@ -304,7 +319,7 @@ const Settings = () => {
                         <section className="settings-panel">
                             <h2>Objectifs</h2>
                             <p className="settings-hint">
-                                Le mois, les six mois et l’année sont les mêmes pour chaque PAM. L’objectif du jour est un nombre d’enrôlements, propre à chaque équipe.
+                                Le mois, les six mois et l’année sont les mêmes pour chaque PAM. L’objectif du jour est un seul nombre d’enrôlements, le même pour toutes les équipes.
                             </p>
                             <ObjectifsSettings />
                         </section>

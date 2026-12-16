@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import api from '../services/api';
 
 const VIDES = { indicateur: 'crees', mois: '', semestre: '', annee: '' };
@@ -15,6 +15,9 @@ const ObjectifsSettings = () => {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [equipes, setEquipes] = useState([]);
+  const [jour, setJour] = useState('');
+  const [brouillon, setBrouillon] = useState('');
+  const [recherche, setRecherche] = useState('');
   const [joursMessage, setJoursMessage] = useState('');
   const [joursError, setJoursError] = useState('');
   const [joursSaving, setJoursSaving] = useState(false);
@@ -30,12 +33,12 @@ const ObjectifsSettings = () => {
           api.get('/api/objectifs/equipes'),
         ]);
         if (ignore) return;
-        const liste = (jours.data && jours.data.equipes) || [];
-        setEquipes(liste.map((equipe) => ({
-          ...equipe,
-          saisie: equipe.objectifJour == null ? '' : String(equipe.objectifJour),
-        })));
         const data = res.data || {};
+        const cible = (jours.data && jours.data.jour) || data.jour;
+        const texte = cible == null ? '' : String(cible);
+        setJour(texte);
+        setBrouillon(texte);
+        setEquipes((jours.data && jours.data.equipes) || []);
         if (data.indicateurs && data.indicateurs.length) setIndicateurs(data.indicateurs);
         setForm({
           indicateur: data.indicateur || 'crees',
@@ -52,6 +55,15 @@ const ObjectifsSettings = () => {
     load();
     return () => { ignore = true; };
   }, []);
+
+  const visibles = useMemo(() => {
+    const q = recherche.trim().toLowerCase();
+    if (!q) return equipes;
+    return equipes.filter((equipe) => (
+      String(equipe.nom || '').toLowerCase().includes(q)
+      || String(equipe.pam || '').toLowerCase().includes(q)
+    ));
+  }, [equipes, recherche]);
 
   const changer = (champ) => (event) => {
     setForm((current) => ({ ...current, [champ]: event.target.value }));
@@ -84,24 +96,30 @@ const ObjectifsSettings = () => {
     }
   };
 
+  const appliquer = () => {
+    setJour(brouillon.trim());
+    setJoursMessage('');
+    setJoursError('');
+  };
+
   const enregistrerJours = async (event) => {
     event.preventDefault();
     setJoursSaving(true);
     setJoursMessage('');
     setJoursError('');
     try {
+      const valeur = brouillon.trim();
       const res = await api.put('/api/objectifs/equipes', {
-        equipes: equipes.map((equipe) => ({
-          id: equipe.id,
-          objectifJour: equipe.saisie === '' ? null : equipe.saisie,
-        })),
+        jour: valeur === '' ? null : valeur,
       });
-      const liste = (res.data && res.data.equipes) || [];
-      setEquipes(liste.map((equipe) => ({
-        ...equipe,
-        saisie: equipe.objectifJour == null ? '' : String(equipe.objectifJour),
-      })));
-      setJoursMessage('Objectifs du jour enregistrés.');
+      const data = res.data || {};
+      const texte = data.jour == null ? '' : String(data.jour);
+      setJour(texte);
+      setBrouillon(texte);
+      setEquipes(data.equipes || []);
+      setJoursMessage(texte
+        ? 'Objectif du jour enregistré. Il vaut pour toutes les équipes.'
+        : 'Objectif du jour retiré pour toutes les équipes.');
     } catch (err) {
       setJoursError(err.response?.data?.msg || 'L’enregistrement a échoué.');
     } finally {
@@ -112,78 +130,114 @@ const ObjectifsSettings = () => {
   if (loading) return <p className="settings-note">Chargement des objectifs…</p>;
 
   return (
-    <>
-    <form className="settings-form" onSubmit={enregistrer}>
-      <div className="settings-field">
-        <label htmlFor="objectif-indicateur">Ce que l’objectif compte</label>
-        <select id="objectif-indicateur" className="form-control" value={form.indicateur} onChange={changer('indicateur')}>
-          {indicateurs.map((item) => (
-            <option key={item.id} value={item.id}>{item.label}</option>
-          ))}
-        </select>
-      </div>
-      <div className="settings-field">
-        <label htmlFor="objectif-mois">Chaque mois</label>
-        <input id="objectif-mois" className="form-control" type="number" min="0" step="1" inputMode="numeric" value={form.mois} onChange={changer('mois')} />
-      </div>
-      <div className="settings-field">
-        <label htmlFor="objectif-semestre">Tous les 6 mois</label>
-        <input id="objectif-semestre" className="form-control" type="number" min="0" step="1" inputMode="numeric" value={form.semestre} onChange={changer('semestre')} />
-      </div>
-      <div className="settings-field">
-        <label htmlFor="objectif-annee">Chaque année</label>
-        <input id="objectif-annee" className="form-control" type="number" min="0" step="1" inputMode="numeric" value={form.annee} onChange={changer('annee')} />
-      </div>
-      <p className="settings-note">Par exemple 50 par mois, 1 500 sur 6 mois et 15 000 sur l’année. Le même chiffre vaut pour tous les PAM. Une case vide retire cette cible.</p>
-      {error && <p className="settings-alert settings-alert-error">{error}</p>}
-      {message && <p className="settings-alert settings-alert-ok">{message}</p>}
-      <div className="settings-actions">
-        <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? 'Enregistrement…' : 'Enregistrer les objectifs'}
-        </button>
-      </div>
-    </form>
-    <form className="settings-form objectif-jours" onSubmit={enregistrerJours}>
-      <h3>Objectif du jour</h3>
-      <p className="settings-note">Nombre d’enrôlements attendus aujourd’hui pour cette équipe. Une case vide retire la cible. L’accueil de l’équipe compare ses enrôlements du jour à ce chiffre.</p>
-      {equipes.length === 0 ? (
-        <p className="settings-note">Aucune équipe active.</p>
-      ) : (
-        <div className="objectif-equipes">
-          {equipes.map((equipe) => (
-            <label className="objectif-equipe" key={equipe.id}>
-              <span>
-                <strong>{equipe.nom}</strong>
-                {equipe.pam ? <em>{equipe.pam}</em> : null}
-              </span>
-              <input
-                className="form-control"
-                type="number"
-                min="1"
-                step="1"
-                inputMode="numeric"
-                aria-label={`Objectif du jour de ${equipe.nom}`}
-                value={equipe.saisie}
-                onChange={(event) => {
-                  const saisie = event.target.value;
-                  setEquipes((current) => current.map((item) => (
-                    item.id === equipe.id ? { ...item, saisie } : item
-                  )));
-                }}
-              />
-            </label>
-          ))}
+    <div className="objectif-cartes">
+      <form className="objectif-carte" onSubmit={enregistrer}>
+        <h3>Objectifs globaux</h3>
+        <p className="settings-note">La même cible pour chaque PAM. Une case vide retire cette période.</p>
+        <div className="settings-field">
+          <label htmlFor="objectif-indicateur">Ce que l’objectif compte</label>
+          <select id="objectif-indicateur" className="form-control" value={form.indicateur} onChange={changer('indicateur')}>
+            {indicateurs.map((item) => (
+              <option key={item.id} value={item.id}>{item.label}</option>
+            ))}
+          </select>
         </div>
-      )}
-      {joursError && <p className="settings-alert settings-alert-error">{joursError}</p>}
-      {joursMessage && <p className="settings-alert settings-alert-ok">{joursMessage}</p>}
-      <div className="settings-actions">
-        <button type="submit" className="btn btn-primary" disabled={joursSaving || equipes.length === 0}>
-          {joursSaving ? 'Enregistrement…' : 'Enregistrer les objectifs du jour'}
-        </button>
-      </div>
-    </form>
-    </>
+        <div className="objectif-trois">
+          <label className="settings-field" htmlFor="objectif-mois">
+            Mensuel
+            <span className="objectif-unite">
+              <input id="objectif-mois" className="form-control" type="number" min="0" step="1" inputMode="numeric" value={form.mois} onChange={changer('mois')} />
+              <em>dossiers / mois</em>
+            </span>
+          </label>
+          <label className="settings-field" htmlFor="objectif-semestre">
+            Semestriel
+            <span className="objectif-unite">
+              <input id="objectif-semestre" className="form-control" type="number" min="0" step="1" inputMode="numeric" value={form.semestre} onChange={changer('semestre')} />
+              <em>dossiers / 6 mois</em>
+            </span>
+          </label>
+          <label className="settings-field" htmlFor="objectif-annee">
+            Annuel
+            <span className="objectif-unite">
+              <input id="objectif-annee" className="form-control" type="number" min="0" step="1" inputMode="numeric" value={form.annee} onChange={changer('annee')} />
+              <em>dossiers / an</em>
+            </span>
+          </label>
+        </div>
+        {error && <p className="settings-alert settings-alert-error">{error}</p>}
+        {message && <p className="settings-alert settings-alert-ok">{message}</p>}
+        <div className="settings-actions">
+          <button type="submit" className="btn btn-primary" disabled={saving}>
+            {saving ? 'Enregistrement…' : 'Enregistrer les objectifs'}
+          </button>
+        </div>
+      </form>
+
+      <form className="objectif-carte" onSubmit={enregistrerJours}>
+        <h3>Objectif du jour</h3>
+        <p className="settings-note">Un seul nombre d’enrôlements, commun à toutes les équipes. L’accueil de chaque équipe compare sa journée à ce chiffre.</p>
+        <div className="objectif-outils">
+          <input
+            className="form-control"
+            type="search"
+            placeholder="Rechercher une équipe"
+            value={recherche}
+            onChange={(event) => setRecherche(event.target.value)}
+            aria-label="Rechercher une équipe"
+          />
+          <input
+            className="form-control"
+            type="number"
+            min="1"
+            step="1"
+            inputMode="numeric"
+            placeholder="Cible"
+            value={brouillon}
+            onChange={(event) => setBrouillon(event.target.value)}
+            aria-label="Cible du jour commune"
+          />
+          <button type="button" className="btn btn-outline" onClick={appliquer}>Appliquer à tous</button>
+        </div>
+        <div className="objectif-table-wrap">
+          <table className="objectifs-table">
+            <thead>
+              <tr>
+                <th>Équipe</th>
+                <th>PAM rattaché</th>
+                <th>Cible du jour</th>
+                <th>Statut</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibles.length === 0 ? (
+                <tr>
+                  <td colSpan="4">Aucune équipe active.</td>
+                </tr>
+              ) : visibles.map((equipe) => (
+                <tr key={equipe.id}>
+                  <td>{equipe.nom}</td>
+                  <td>{equipe.pam || '—'}</td>
+                  <td>{jour === '' ? '—' : jour}</td>
+                  <td>
+                    <span className={jour === '' ? 'objectif-statut' : 'objectif-statut is-on'}>
+                      {jour === '' ? 'Sans cible' : 'Commune'}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {joursError && <p className="settings-alert settings-alert-error">{joursError}</p>}
+        {joursMessage && <p className="settings-alert settings-alert-ok">{joursMessage}</p>}
+        <div className="settings-actions">
+          <button type="submit" className="btn btn-primary" disabled={joursSaving}>
+            {joursSaving ? 'Enregistrement…' : 'Enregistrer l’objectif du jour'}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 };
 
