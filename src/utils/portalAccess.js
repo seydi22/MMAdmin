@@ -27,6 +27,7 @@ export const PORTAL_MENU = [
   { key: 'carte-marchand', label: 'Carte marchand', path: '/carte' },
   { key: 'carte-equipe', label: 'Carte équipe', path: '/carte-equipe' },
   { key: 'anti-fraude', label: 'Anti-fraude', path: '/anti-fraude' },
+  { key: 'assistance', label: 'Assistance', path: '/assistance' },
   { key: 'validation', label: 'Validation Marchands', path: '/merchants/pending-validation' },
   { key: 'rapports', label: 'Rapports', path: '/reports' },
 ];

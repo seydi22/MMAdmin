@@ -22,6 +22,7 @@ import GeoReferentiel from './pages/GeoReferentiel';
 import Pointage from './pages/Pointage';
 import Materiel from './pages/Materiel';
 import AntiFraude from './pages/AntiFraude';
+import Assistance from './pages/Assistance';
 import Stock from './pages/Stock';
 import AucuneHabilitation from './pages/AucuneHabilitation';
 import './styles/surfaces.css';
@@ -129,6 +130,7 @@ const AppContent = () => {
       <Route path="/pointage" element={<PrivateRoute roleRequired="admin" habilitation="pointage"><Pointage /></PrivateRoute>} />
       <Route path="/materiel" element={<PrivateRoute roleRequired="admin" habilitation="materiel"><Materiel /></PrivateRoute>} />
       <Route path="/anti-fraude" element={<PrivateRoute roleRequired="admin" habilitation="anti-fraude"><AntiFraude /></PrivateRoute>} />
+      <Route path="/assistance" element={<PrivateRoute roleRequired="admin" habilitation="assistance"><Assistance /></PrivateRoute>} />
       <Route path="/stock" element={<PrivateRoute stockPortal><Stock /></PrivateRoute>} />
       <Route path="/comptes-backoffice" element={<PrivateRoute centralOnly><Navigate to="/settings?section=backoffice" replace /></PrivateRoute>} />
       <Route path="/comptes-logistique" element={<PrivateRoute centralOnly><Navigate to="/settings?section=logistique" replace /></PrivateRoute>} />

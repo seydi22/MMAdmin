@@ -7,7 +7,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faFileLines, faGaugeHigh, faChartPie, faRightFromBracket, faStore, faListCheck, faGear, faMapLocationDot,
   faSitemap, faIdCard, faEarthAfrica, faUserClock, faPeopleGroup, faBarcode, faShieldHalved, faBars, faXmark,
-  faWarehouse,
+  faWarehouse, faHeadset,
 } from '@fortawesome/free-solid-svg-icons';
 import './Sidebar.css';
 import logo from '../image/logo.png';
@@ -22,6 +22,7 @@ const GROUPES = [
       { key: 'dashboard', to: '/', icon: faGaugeHigh, label: 'Dashboard' },
       { key: 'direction', to: '/direction', icon: faChartPie, label: 'Direction' },
       { key: 'rapports', to: '/reports', icon: faFileLines, label: 'Rapports' },
+      { key: 'assistance', to: '/assistance', icon: faHeadset, label: 'Assistance' },
     ],
   },
   {
@@ -59,6 +60,7 @@ const Sidebar = () => {
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [fraudesOuvertes, setFraudesOuvertes] = useState(0);
+  const [assistanceNonLue, setAssistanceNonLue] = useState(0);
   const userRole = localStorage.getItem('userRole');
 
   useEffect(() => {
@@ -77,6 +79,21 @@ const Sidebar = () => {
       if (!ignore) setFraudesOuvertes((res.data.alertes || []).length);
     }).catch(() => {
       if (!ignore) setFraudesOuvertes(0);
+    });
+    return () => { ignore = true; };
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!canSee('assistance')) return undefined;
+    const token = localStorage.getItem('token');
+    if (!token) return undefined;
+    let ignore = false;
+    axios.get(`${API_BASE_URL}/api/assistance/compteur`, {
+      headers: { 'x-auth-token': token },
+    }).then((res) => {
+      if (!ignore) setAssistanceNonLue(res.data.nonLus || 0);
+    }).catch(() => {
+      if (!ignore) setAssistanceNonLue(0);
     });
     return () => { ignore = true; };
   }, [location.pathname]);
@@ -131,6 +148,9 @@ const Sidebar = () => {
                       <span>{item.label}</span>
                       {item.key === 'anti-fraude' && fraudesOuvertes > 0 && (
                         <span className="nav-badge">{fraudesOuvertes}</span>
+                      )}
+                      {item.key === 'assistance' && assistanceNonLue > 0 && (
+                        <span className="nav-badge">{assistanceNonLue}</span>
                       )}
                     </NavLink>
                   ))}
