@@ -355,21 +355,23 @@ function ObjectifCarte({ titre, periode, realise, objectif, statut, indicateur, 
           <span className="goal-title">{titre}</span>
           {periode && <span className="goal-period">{periode}</span>}
         </div>
-        {avecCible && statut && <span className={`goal-badge is-${ton}`}>{RYTHME_POINT[statut] || statut}</span>}
+        {avecCible && <b className="goal-pct">{pct.toFixed(0)} %</b>}
       </div>
       <div className="goal-figures">
         <strong>{nombrePoint(realise)}</strong>
         <span>{avecCible ? `/ ${nombrePoint(objectif)}` : (indicateur || 'réalisés')}</span>
-        {avecCible && <b>{pct.toFixed(0)} %</b>}
       </div>
       {avecCible ? (
         <>
           <div className="goal-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(pct, 100))}>
             <i style={{ width: `${Math.min(pct, 100)}%` }} />
           </div>
-          <span className="goal-note">
-            {reste > 0 ? `Reste ${nombrePoint(reste)} pour atteindre l’objectif` : 'Objectif atteint'}
-          </span>
+          <div className="goal-foot">
+            {statut && <span className={`goal-badge is-${ton}`}>{RYTHME_POINT[statut] || statut}</span>}
+            <span className="goal-note">
+              {reste > 0 ? `Reste ${nombrePoint(reste)}` : 'Objectif atteint'}
+            </span>
+          </div>
         </>
       ) : (
         <span className="goal-note">Aucun objectif fixé pour cette période.</span>
@@ -735,10 +737,10 @@ function PointDuMatin({ onOpen, peutOuvrir, onDossier }) {
           </section>
 
           <section className="morning-section">
-            <SectionHead icone={faBullseye} titre="Objectifs" sous="Réalisé, cible et rythme" />
+            <SectionHead icone={faBullseye} titre="Objectifs réseau" sous="Réalisé, cible et rythme" />
             <div className="goal-grid">
               <ObjectifCarte
-                titre="Réseau · mois"
+                titre="Mois"
                 periode={reseau.label}
                 realise={reseau.realise}
                 objectif={cible ? reseau.objectif : null}

@@ -1106,10 +1106,26 @@ button.dash-status {
   font-weight: 600;
 }
 
-.goal-figures b {
-  margin-left: auto;
+.goal-pct {
+  flex: 0 0 auto;
   color: var(--tone);
   font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.goal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem 0.5rem;
+}
+
+.goal-title,
+.goal-period {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .goal-bar {
