@@ -4,29 +4,55 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faFileAlt, faChartLine, faChartBar, faSignOutAlt, faStore, faCheckDouble, faCog, faMapMarkedAlt, faSitemap, faList, faGlobe, faClock, faUsers, faBarcode, faShieldHalved, faBars, faXmark } from '@fortawesome/free-solid-svg-icons';
+import {
+  faFileLines, faGaugeHigh, faChartPie, faRightFromBracket, faStore, faListCheck, faGear, faMapLocationDot,
+  faSitemap, faIdCard, faEarthAfrica, faUserClock, faPeopleGroup, faBarcode, faShieldHalved, faBars, faXmark,
+  faWarehouse,
+} from '@fortawesome/free-solid-svg-icons';
 import './Sidebar.css';
 import logo from '../image/logo.png';
 import { canSee } from '../utils/portalAccess';
 import API_BASE_URL from '../config/apiConfig';
 import ThemeSwitch from './ThemeSwitch';
 
-const LINKS = [
-  { key: 'dashboard', to: '/', icon: faChartLine, label: 'Dashboard' },
-  { key: 'direction', to: '/direction', icon: faChartBar, label: 'Direction' },
-  { key: 'parametres', to: '/settings', icon: faCog, label: 'Paramètres' },
-  { key: 'organisation', to: '/organisation', icon: faSitemap, label: 'Organisation' },
-  { key: 'referentiel-kyc', to: '/referentiel-kyc', icon: faList, label: 'Référentiel KYC' },
-  { key: 'referentiel-geo', to: '/referentiel-geo', icon: faGlobe, label: 'Référentiel géographique' },
-  { key: 'pointage', to: '/pointage', icon: faClock, label: 'Pointage' },
-  { key: 'materiel', to: '/materiel', icon: faBarcode, label: 'Matériel' },
-  { key: 'marchands', to: '/merchants', icon: faStore, label: 'Marchands' },
-  { key: 'carte-marchand', to: '/carte', icon: faMapMarkedAlt, label: 'Carte marchand' },
-  { key: 'carte-equipe', to: '/carte-equipe', icon: faUsers, label: 'Carte équipe' },
-  { key: 'anti-fraude', to: '/anti-fraude', icon: faShieldHalved, label: 'Anti-fraude' },
-  { key: 'validation', to: '/merchants/pending-validation', icon: faCheckDouble, label: 'Validation Marchands' },
-  { key: 'rapports', to: '/reports', icon: faFileAlt, label: 'Rapports' },
+const GROUPES = [
+  {
+    titre: 'Pilotage',
+    liens: [
+      { key: 'dashboard', to: '/', icon: faGaugeHigh, label: 'Dashboard' },
+      { key: 'direction', to: '/direction', icon: faChartPie, label: 'Direction' },
+      { key: 'rapports', to: '/reports', icon: faFileLines, label: 'Rapports' },
+    ],
+  },
+  {
+    titre: 'Marchands',
+    liens: [
+      { key: 'marchands', to: '/merchants', icon: faStore, label: 'Marchands' },
+      { key: 'validation', to: '/merchants/pending-validation', icon: faListCheck, label: 'Validation Marchands' },
+      { key: 'anti-fraude', to: '/anti-fraude', icon: faShieldHalved, label: 'Anti-fraude' },
+      { key: 'carte-marchand', to: '/carte', icon: faMapLocationDot, label: 'Carte marchand' },
+    ],
+  },
+  {
+    titre: 'Réseau terrain',
+    liens: [
+      { key: 'organisation', to: '/organisation', icon: faSitemap, label: 'Organisation' },
+      { key: 'carte-equipe', to: '/carte-equipe', icon: faPeopleGroup, label: 'Carte équipe' },
+      { key: 'pointage', to: '/pointage', icon: faUserClock, label: 'Pointage' },
+      { key: 'materiel', to: '/materiel', icon: faBarcode, label: 'Matériel' },
+    ],
+  },
+  {
+    titre: 'Configuration',
+    liens: [
+      { key: 'parametres', to: '/settings', icon: faGear, label: 'Paramètres' },
+      { key: 'referentiel-kyc', to: '/referentiel-kyc', icon: faIdCard, label: 'Référentiel KYC' },
+      { key: 'referentiel-geo', to: '/referentiel-geo', icon: faEarthAfrica, label: 'Référentiel géographique' },
+    ],
+  },
 ];
+
+const visible = (item) => (item.key === 'direction' ? (canSee('direction') || canSee('dashboard')) : canSee(item.key));
 
 const Sidebar = () => {
   const navigate = useNavigate();
@@ -80,7 +106,10 @@ const Sidebar = () => {
     <aside id="portal-nav" className={open ? 'sidebar is-open' : 'sidebar'} aria-label="Navigation du portail">
       <div className="sidebar-header">
         <img src={logo} alt="" className="sidebar-logo" />
-        <p className="sidebar-title">Moov Money</p>
+        <div>
+          <p className="sidebar-title">Moov Money</p>
+          <p className="sidebar-subtitle">Portail PNAM</p>
+        </div>
       </div>
       <nav className="sidebar-nav">
         {userRole === 'logisticien' ? (
@@ -90,28 +119,37 @@ const Sidebar = () => {
           </NavLink>
         ) : (
           <>
-            {LINKS.filter((item) => item.key === 'direction' ? (canSee('direction') || canSee('dashboard')) : canSee(item.key)).map((item) => (
-              <NavLink key={item.key} to={item.to} className="nav-link" onClick={close}>
-                <FontAwesomeIcon icon={item.icon} />
-                <span>{item.label}</span>
-                {item.key === 'anti-fraude' && fraudesOuvertes > 0 && (
-                  <span className="nav-badge">{fraudesOuvertes}</span>
-                )}
-              </NavLink>
-            ))}
-            {(userRole === 'admin' || canSee('materiel')) && (
-              <NavLink to="/stock" className="nav-link" onClick={close}>
-                <FontAwesomeIcon icon={faBarcode} />
-                <span>Portail logistique</span>
-              </NavLink>
-            )}
+            {GROUPES.map((groupe) => {
+              const liens = groupe.liens.filter(visible);
+              if (!liens.length) return null;
+              return (
+                <div key={groupe.titre} className="nav-group">
+                  <p className="nav-group-title">{groupe.titre}</p>
+                  {liens.map((item) => (
+                    <NavLink key={item.key} to={item.to} end={item.to === '/'} className="nav-link" onClick={close}>
+                      <FontAwesomeIcon icon={item.icon} />
+                      <span>{item.label}</span>
+                      {item.key === 'anti-fraude' && fraudesOuvertes > 0 && (
+                        <span className="nav-badge">{fraudesOuvertes}</span>
+                      )}
+                    </NavLink>
+                  ))}
+                  {groupe.titre === 'Réseau terrain' && (userRole === 'admin' || canSee('materiel')) && (
+                    <NavLink to="/stock" className="nav-link" onClick={close}>
+                      <FontAwesomeIcon icon={faWarehouse} />
+                      <span>Portail logistique</span>
+                    </NavLink>
+                  )}
+                </div>
+              );
+            })}
           </>
         )}
       </nav>
       <div className="sidebar-footer">
         <ThemeSwitch />
         <button onClick={handleLogout} className="btn btn-outline-light w-100">
-          <FontAwesomeIcon icon={faSignOutAlt} />
+          <FontAwesomeIcon icon={faRightFromBracket} />
           <span>Déconnexion</span>
         </button>
       </div>
