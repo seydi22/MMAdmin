@@ -14,6 +14,18 @@ function enRetard(merchant) {
   return Date.now() - new Date(at).getTime() >= 24 * 60 * 60 * 1000;
 }
 
+function operateurAReessayer(merchant) {
+  if (String(merchant?.cpsIntegration?.createTopOrg?.resultCode) !== "0") return false;
+  const results = merchant?.cpsIntegration?.createOrgOperator?.results || [];
+  const operators = merchant.operators || [];
+  const ok = (result) => result && (String(result.resultCode) === "0" || result.resultCode === "MANUAL");
+  if (!operators.length) return results.some((result) => !ok(result));
+  return operators.some((operator) => {
+    const found = results.find((result) => result && (result.msisdn === operator.telephone || result.operatorId === operator.telephone));
+    return !ok(found);
+  });
+}
+
 const AdminValidation = () => {
   const [merchants, setMerchants] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -66,7 +78,7 @@ const AdminValidation = () => {
       <Sidebar />
       <main className="main-content">
         <header className="main-header"><h1>Validation finale des marchands</h1></header>
-        <p style={{ maxWidth: 760, color: '#555' }}>Ces dossiers sont au statut validé par superviseur. La validation finale, faite ici, crée le marchand.</p>
+        <p style={{ maxWidth: 760, color: '#555' }}>Ces dossiers sont au statut validé par superviseur. La validation finale crée le marchand. Si l’organisation existe déjà et que l’opérateur a échoué, le bouton relance seulement l’opérateur.</p>
         {merchants.some((m) => enRetard(m)) && (
           <div className="delay-banner">
             {merchants.filter((m) => enRetard(m)).length} dossier(s) attendent la création depuis plus de 24 h.
@@ -82,11 +94,14 @@ const AdminValidation = () => {
               ) : merchants.map((m) => (
                 <tr key={m._id} className={enRetard(m) ? 'row-late' : ''}>
                   <td>{m.nom}</td><td>{m.contact}</td><td>{formatRecruiterLabel(m.agentRecruteurId) || "N/A"}</td>
-                  <td>{formatMerchantStatutLabel(m.statut)}</td>
+                  <td>
+                    {formatMerchantStatutLabel(m.statut)}
+                    {operateurAReessayer(m) && m.cpsIntegration?.error ? <div style={{ color: '#9a3412', fontSize: 12 }}>{m.cpsIntegration.error}</div> : null}
+                  </td>
                   <td className="actions-cell">
                     <button type="button" className="btn-details" onClick={() => navigate(`/merchants/${m._id}`)}>Details</button>
-                    <button type="button" className="btn-validate" disabled={actionId === m._id} onClick={() => handleValidate(m._id)}>{actionId === m._id ? "..." : "Valider / Creer"}</button>
-                    {rejectId === m._id ? (
+                    <button type="button" className="btn-validate" disabled={actionId === m._id} onClick={() => handleValidate(m._id)}>{actionId === m._id ? "..." : operateurAReessayer(m) ? "Réessayer l'opérateur" : "Valider / Creer"}</button>
+                    {operateurAReessayer(m) ? null : rejectId === m._id ? (
                       <div className="reject-inline">
                         <input type="text" placeholder="Raison du rejet" value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} />
                         <button type="button" className="btn-reject" disabled={actionId === m._id} onClick={() => handleReject(m._id)}>Confirmer</button>
