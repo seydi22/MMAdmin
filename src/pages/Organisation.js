@@ -105,7 +105,7 @@ function identityProblem(seat) {
   if (!body.nom || !body.prenom) return 'Renseignez le nom et le prénom.';
   if (!isNni(body.nni)) return 'Le NNI doit contenir exactement 10 chiffres.';
   if (!isLocalMsisdn(seat.moovMoneyMsisdn)) return 'Le numéro Moov doit comporter 8 chiffres et commencer par 4, par exemple 48503366.';
-  if (String(body.motDePasse || '').length < 6) return 'Le mot de passe doit contenir au moins 6 caractères.';
+  if (String(body.motDePasse || '').length < 10) return 'Le mot de passe doit contenir au moins 10 caractères, avec une lettre et un chiffre.';
   return '';
 }
 
@@ -382,8 +382,8 @@ const Organisation = () => {
     }
     body.membres = [memberBody(eamForm.membre1), memberBody(eamForm.membre2)];
     if (!eamTeam) {
-      if (String(eamForm.equipe.motDePasse || '').length < 6) {
-        setError('Indiquez le mot de passe du compte de l\'équipe (6 caractères minimum).');
+      if (String(eamForm.equipe.motDePasse || '').length < 10) {
+        setError('Indiquez le mot de passe du compte de l\'équipe (10 caractères minimum, lettre et chiffre).');
         return;
       }
       body.equipe = { motDePasse: eamForm.equipe.motDePasse };
@@ -391,7 +391,7 @@ const Organisation = () => {
     submit(async () => {
       if (eamEditId) {
         await axios.put(`${API_BASE_URL}/api/organization/eams/${eamEditId}`, body, { headers: headers() });
-        if (eamTeam && String(eamForm.equipe.motDePasse || '').length >= 6) {
+        if (eamTeam && String(eamForm.equipe.motDePasse || '').length >= 10) {
           await axios.put(`${API_BASE_URL}/api/organization/users/${eamTeam._id}`, {
             motDePasse: eamForm.equipe.motDePasse,
           }, { headers: headers() });
@@ -417,8 +417,8 @@ const Organisation = () => {
       setError('Le numéro Moov doit comporter 8 chiffres et commencer par 4, par exemple 48503366.');
       return;
     }
-    if (userForm.motDePasse && userForm.motDePasse.length < 6) {
-      setError('Le mot de passe doit contenir au moins 6 caractères.');
+    if (userForm.motDePasse && userForm.motDePasse.length < 10) {
+      setError('Le mot de passe doit contenir au moins 10 caractères, avec une lettre et un chiffre.');
       return;
     }
     const body = {
@@ -825,7 +825,7 @@ const Organisation = () => {
               <Field label="Prénom"><input className="form-control" required value={userForm.prenom} onChange={(e) => setUserForm({ ...userForm, prenom: e.target.value })} /></Field>
               <NniField value={userForm.nni} onChange={(nni) => setUserForm({ ...userForm, nni })} />
               <MsisdnField value={userForm.moovMoneyMsisdn} onChange={(moovMoneyMsisdn) => setUserForm({ ...userForm, moovMoneyMsisdn })} />
-              <Field label="Nouveau mot de passe"><input className="form-control" type="password" value={userForm.motDePasse} minLength={userForm.motDePasse ? 6 : undefined} onChange={(e) => setUserForm({ ...userForm, motDePasse: e.target.value })} /></Field>
+              <Field label="Nouveau mot de passe"><input className="form-control" type="password" value={userForm.motDePasse} minLength={userForm.motDePasse ? 10 : undefined} onChange={(e) => setUserForm({ ...userForm, motDePasse: e.target.value })} /></Field>
               <FormActions saving={saving} label="Enregistrer" onCancel={closeComposer} />
             </div>
           </form>
@@ -875,7 +875,7 @@ const Organisation = () => {
                       className="form-control"
                       type="password"
                       required={!eamTeam}
-                      minLength={eamForm.equipe.motDePasse ? 6 : undefined}
+                      minLength={eamForm.equipe.motDePasse ? 10 : undefined}
                       value={eamForm.equipe.motDePasse}
                       onChange={(e) => setEamForm({ ...eamForm, equipe: { ...eamForm.equipe, motDePasse: e.target.value } })}
                     />
@@ -1005,7 +1005,7 @@ function IdentityBlock({ title, hint, seat, onChange }) {
         <Field label="Prénom"><input className="form-control" required value={seat.prenom} onChange={set('prenom')} /></Field>
         <NniField value={seat.nni} onChange={(nni) => onChange({ ...seat, nni })} />
         <MsisdnField value={seat.moovMoneyMsisdn} onChange={(moovMoneyMsisdn) => onChange({ ...seat, moovMoneyMsisdn })} />
-        <Field label="Mot de passe"><input className="form-control" type="password" required minLength={6} value={seat.motDePasse} onChange={set('motDePasse')} /></Field>
+        <Field label="Mot de passe"><input className="form-control" type="password" required minLength={10} value={seat.motDePasse} onChange={set('motDePasse')} /></Field>
       </div>
     </div>
   );

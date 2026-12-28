@@ -92,8 +92,8 @@ const Settings = () => {
             setPasswordError('Tous les champs sont obligatoires.');
             return;
         }
-        if (newPassword.length < 6) {
-            setPasswordError('Le nouveau mot de passe doit comporter au moins 6 caractères.');
+        if (newPassword.length < 10) {
+            setPasswordError('Le nouveau mot de passe doit comporter au moins 10 caractères, avec une lettre et un chiffre.');
             return;
         }
         if (newPassword !== confirmPassword) {
@@ -289,7 +289,7 @@ const Settings = () => {
                                 {passwordField('old-password', 'Mot de passe actuel', oldPassword, setOldPassword, showOldPassword, setShowOldPassword)}
                                 {passwordField('new-password', 'Nouveau mot de passe', newPassword, setNewPassword, showNewPassword, setShowNewPassword)}
                                 {passwordField('confirm-password', 'Confirmer le nouveau mot de passe', confirmPassword, setConfirmPassword, showConfirmPassword, setShowConfirmPassword)}
-                                <p className="settings-note">6 caractères minimum.</p>
+                                <p className="settings-note">10 caractères minimum, avec une lettre et un chiffre.</p>
                                 {passwordError && <p className="settings-alert settings-alert-error">{passwordError}</p>}
                                 {passwordMessage && <p className="settings-alert settings-alert-ok">{passwordMessage}</p>}
                                 <div className="settings-actions">

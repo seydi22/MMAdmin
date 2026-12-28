@@ -99,7 +99,7 @@ const ComptesLogistique = () => {
             <label>Matricule<input className="form-control" value={form.matricule} onChange={(event) => setForm({ ...form, matricule: event.target.value })} required disabled={Boolean(editId)} /></label>
             <label>
               {editId ? 'Nouveau mot de passe' : 'Mot de passe'}
-              <input className="form-control" type="password" value={form.motDePasse} onChange={(event) => setForm({ ...form, motDePasse: event.target.value })} required={!editId} minLength={editId ? undefined : 6} />
+              <input className="form-control" type="password" value={form.motDePasse} onChange={(event) => setForm({ ...form, motDePasse: event.target.value })} required={!editId} minLength={editId ? undefined : 10} />
             </label>
           </div>
           {editId && (
