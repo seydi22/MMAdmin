@@ -21,17 +21,84 @@ function messageErreur(err, fallback) {
   return err.response?.data?.msg || fallback;
 }
 
+function ScanCamera({ onCode, disabled }) {
+  const videoRef = useRef(null);
+  const [ouvert, setOuvert] = useState(false);
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    if (!ouvert) return undefined;
+    let stream;
+    let timer;
+    let stop = false;
+    const fermer = () => {
+      stop = true;
+      if (timer) cancelAnimationFrame(timer);
+      if (stream) stream.getTracks().forEach((track) => track.stop());
+    };
+    const lancer = async () => {
+      if (!window.BarcodeDetector || !navigator.mediaDevices) {
+        setMessage('La webcam n’est pas disponible. Utilisez la douchette, puis Entrée.');
+        return;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        if (!videoRef.current) return;
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+        const detector = new window.BarcodeDetector({
+          formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'data_matrix'],
+        });
+        const lire = async () => {
+          if (stop || !videoRef.current) return;
+          try {
+            const codes = await detector.detect(videoRef.current);
+            const valeur = codes[0] && codes[0].rawValue;
+            if (valeur) {
+              onCode(String(valeur).trim());
+              setOuvert(false);
+              return;
+            }
+          } catch (err) {
+            setMessage('Lecture impossible.');
+          }
+          timer = requestAnimationFrame(lire);
+        };
+        lire();
+      } catch (err) {
+        setMessage('Autorisez la caméra, ou utilisez la douchette.');
+      }
+    };
+    lancer();
+    return fermer;
+  }, [ouvert, onCode]);
+
+  return (
+    <div className="materiel-scan">
+      <button className="btn btn-secondary" type="button" disabled={disabled} onClick={() => { setMessage(''); setOuvert((value) => !value); }}>
+        {ouvert ? 'Fermer la caméra' : 'Scanner'}
+      </button>
+      {ouvert && <video ref={videoRef} className="materiel-video" muted playsInline />}
+      {message && <p className="materiel-scan-note">{message}</p>}
+    </div>
+  );
+}
+
 function Douchette({ label, placeholder, onScan, disabled }) {
   const [valeur, setValeur] = useState('');
   const champ = useRef(null);
 
-  const envoyer = (event) => {
-    event.preventDefault();
-    const code = valeur.trim();
-    if (!code || disabled) return;
-    onScan(code);
+  const envoyerCode = (code) => {
+    const propre = String(code || '').trim();
+    if (!propre || disabled) return;
+    onScan(propre);
     setValeur('');
     if (champ.current) champ.current.focus();
+  };
+
+  const envoyer = (event) => {
+    event.preventDefault();
+    envoyerCode(valeur);
   };
 
   useEffect(() => {
@@ -39,21 +106,24 @@ function Douchette({ label, placeholder, onScan, disabled }) {
   }, [disabled]);
 
   return (
-    <form className="materiel-form" onSubmit={envoyer}>
-      <label>
-        {label}
-        <input
-          ref={champ}
-          className="form-control"
-          value={valeur}
-          placeholder={placeholder}
-          autoFocus
-          disabled={disabled}
-          onChange={(event) => setValeur(event.target.value)}
-        />
-      </label>
-      <button className="btn btn-primary" type="submit" disabled={disabled}>Ajouter</button>
-    </form>
+    <div className="stock-scan-row">
+      <form className="materiel-form" onSubmit={envoyer}>
+        <label>
+          {label}
+          <input
+            ref={champ}
+            className="form-control"
+            value={valeur}
+            placeholder={placeholder}
+            autoFocus
+            disabled={disabled}
+            onChange={(event) => setValeur(event.target.value)}
+          />
+        </label>
+        <button className="btn btn-primary" type="submit" disabled={disabled}>Ajouter</button>
+      </form>
+      <ScanCamera onCode={envoyerCode} disabled={disabled} />
+    </div>
   );
 }
 
@@ -63,6 +133,7 @@ const Stock = () => {
   const [equipes, setEquipes] = useState([]);
   const [kits, setKits] = useState([]);
   const [consommables, setConsommables] = useState([]);
+  const [catalogue, setCatalogue] = useState([]);
   const [sav, setSav] = useState({ lignes: [], comptes: {} });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -84,6 +155,11 @@ const Stock = () => {
     setConsommables(res.data || []);
   }, []);
 
+  const chargerCatalogue = useCallback(async () => {
+    const res = await axios.get(`${API_BASE_URL}/api/materiels/catalogue`, { headers: authHeaders() });
+    setCatalogue(res.data || []);
+  }, []);
+
   const chargerSav = useCallback(async () => {
     const res = await axios.get(`${API_BASE_URL}/api/materiels/sav`, { headers: authHeaders() });
     setSav(res.data || { lignes: [], comptes: {} });
@@ -99,7 +175,7 @@ const Stock = () => {
         } else if (onglet === 'kits' || onglet === 'comptoir') {
           await Promise.all([chargerParc(), chargerKits(), chargerConsommables()]);
         } else {
-          await Promise.all([chargerParc(), chargerConsommables()]);
+          await Promise.all([chargerParc(), chargerConsommables(), chargerCatalogue()]);
         }
       } catch (err) {
         if (!ignore) setError(messageErreur(err, 'Impossible de charger le parc.'));
@@ -107,7 +183,7 @@ const Stock = () => {
     };
     lancer();
     return () => { ignore = true; };
-  }, [onglet, chargerParc, chargerKits, chargerConsommables, chargerSav]);
+  }, [onglet, chargerParc, chargerKits, chargerConsommables, chargerCatalogue, chargerSav]);
 
   const stock = useMemo(() => lignes.filter((item) => item.etat === 'en_stock'), [lignes]);
 
@@ -136,12 +212,13 @@ const Stock = () => {
         {onglet === 'magasin' && (
           <Magasin
             stock={stock}
+            catalogue={catalogue}
             consommables={consommables}
             busy={busy}
             setBusy={setBusy}
             setError={setError}
             setNotice={setNotice}
-            onDone={async () => { await Promise.all([chargerParc(), chargerConsommables()]); }}
+            onDone={async () => { await Promise.all([chargerParc(), chargerConsommables(), chargerCatalogue()]); }}
           />
         )}
         {onglet === 'kits' && (
@@ -183,16 +260,21 @@ const Stock = () => {
   );
 };
 
-function Magasin({ stock, consommables, busy, setBusy, setError, setNotice, onDone }) {
+function Magasin({ stock, catalogue, consommables, busy, setBusy, setError, setNotice, onDone }) {
   const [mode, setMode] = useState('serialise');
   const [vue, setVue] = useState('equipements');
-  const [type, setType] = useState('tablette');
-  const [marque, setMarque] = useState('');
-  const [modele, setModele] = useState('');
-  const [lotVerrouille, setLotVerrouille] = useState(false);
+  const [catalogueId, setCatalogueId] = useState('');
   const [codes, setCodes] = useState([]);
-  const [reference, setReference] = useState('PAPIER_58');
+  const [reference, setReference] = useState('');
   const [quantite, setQuantite] = useState('');
+  const [nouveauType, setNouveauType] = useState('tablette');
+  const [nouvelleMarque, setNouvelleMarque] = useState('');
+  const [nouveauModele, setNouveauModele] = useState('');
+  const [nouvelleReference, setNouvelleReference] = useState('');
+  const [nouveauNom, setNouveauNom] = useState('');
+  const [nouvelleUnite, setNouvelleUnite] = useState('rouleau');
+  const [nouveauSeuil, setNouveauSeuil] = useState('20');
+  const choisi = catalogue.find((item) => String(item._id) === String(catalogueId));
 
   const importer = async (event) => {
     const fichier = event.target.files && event.target.files[0];
@@ -225,17 +307,11 @@ function Magasin({ stock, consommables, busy, setBusy, setError, setNotice, onDo
     window.URL.revokeObjectURL(url);
   };
 
-  const verrouillerLot = (event) => {
-    event.preventDefault();
-    if (marque.trim().length < 2 || !modele.trim()) {
-      setError('Indiquez la marque et le modèle du lot.');
+  const ajouterCode = (code) => {
+    if (!choisi) {
+      setError('Choisissez d’abord la tablette ou l’imprimante du catalogue.');
       return;
     }
-    setError('');
-    setLotVerrouille(true);
-  };
-
-  const ajouterCode = (code) => {
     const propre = code.replace(/\s+/g, '').toUpperCase();
     if (!propre) return;
     if (codes.includes(propre)) {
@@ -247,22 +323,72 @@ function Magasin({ stock, consommables, busy, setBusy, setError, setNotice, onDo
   };
 
   const validerLot = async () => {
+    if (!choisi) {
+      setError('Choisissez d’abord la tablette ou l’imprimante du catalogue.');
+      return;
+    }
     setBusy(true);
     setError('');
     setNotice('');
     try {
       const res = await axios.post(`${API_BASE_URL}/api/materiels/entree-lot`, {
-        type,
-        marque,
-        modele,
+        type: choisi.type,
+        marque: choisi.marque,
+        modele: choisi.modele,
         codes,
       }, { headers: authHeaders() });
       setNotice(`${res.data.crees || 0} équipement(s) entré(s) en stock.`);
       setCodes([]);
-      setLotVerrouille(false);
       await onDone();
     } catch (err) {
       setError(messageErreur(err, 'Entrée en stock impossible.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const ajouterCatalogue = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await axios.post(`${API_BASE_URL}/api/materiels/catalogue`, {
+        type: nouveauType,
+        marque: nouvelleMarque,
+        modele: nouveauModele,
+      }, { headers: authHeaders() });
+      setNotice(`${res.data.libelle} ajouté au catalogue.`);
+      setNouvelleMarque('');
+      setNouveauModele('');
+      setCatalogueId(res.data._id);
+      await onDone();
+    } catch (err) {
+      setError(messageErreur(err, 'Ajout au catalogue impossible.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const ajouterConsommable = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await axios.post(`${API_BASE_URL}/api/materiels/consommables`, {
+        reference: nouvelleReference,
+        nom: nouveauNom,
+        unite: nouvelleUnite,
+        seuilAlerte: Number(nouveauSeuil),
+      }, { headers: authHeaders() });
+      setNotice(`${res.data.nom} ajouté au catalogue.`);
+      setNouvelleReference('');
+      setNouveauNom('');
+      setReference(res.data.reference);
+      await onDone();
+    } catch (err) {
+      setError(messageErreur(err, 'Création du consommable impossible.'));
     } finally {
       setBusy(false);
     }
@@ -302,56 +428,60 @@ function Magasin({ stock, consommables, busy, setBusy, setError, setNotice, onDo
 
       {mode === 'serialise' && (
         <>
-          <p className="materiel-intro">
-            Choisissez une fois le type, la marque et le modèle. Chaque bip de la douchette ajoute l’IMEI ou le numéro de série à la liste, sans ressaisie.
-          </p>
-          <form className="materiel-form" onSubmit={verrouillerLot}>
+          <h2>Ajouter une tablette ou une imprimante au catalogue</h2>
+          <form className="materiel-form" onSubmit={ajouterCatalogue}>
             <label>
               Type
-              <select className="form-control" value={type} disabled={lotVerrouille || busy} onChange={(event) => setType(event.target.value)}>
+              <select className="form-control" value={nouveauType} onChange={(event) => setNouveauType(event.target.value)}>
                 <option value="tablette">Tablette</option>
                 <option value="imprimante">Imprimante</option>
               </select>
             </label>
             <label>
               Marque
-              <input className="form-control" value={marque} disabled={lotVerrouille || busy} onChange={(event) => setMarque(event.target.value)} required />
+              <input className="form-control" value={nouvelleMarque} onChange={(event) => setNouvelleMarque(event.target.value)} required />
             </label>
             <label>
               Modèle
-              <input className="form-control" value={modele} disabled={lotVerrouille || busy} onChange={(event) => setModele(event.target.value)} required />
+              <input className="form-control" value={nouveauModele} onChange={(event) => setNouveauModele(event.target.value)} required />
             </label>
-            {!lotVerrouille ? (
-              <button className="btn btn-primary" type="submit" disabled={busy}>Commencer le scan</button>
-            ) : (
-              <button className="btn btn-outline-primary" type="button" disabled={busy} onClick={() => { setLotVerrouille(false); setCodes([]); }}>
-                Changer le lot
-              </button>
-            )}
+            <button className="btn btn-primary" type="submit" disabled={busy}>Ajouter au catalogue</button>
           </form>
-          {lotVerrouille && (
-            <>
-              <Douchette
-                label="Scanner IMEI / N° de série"
-                placeholder="Scannez puis Entrée"
-                onScan={ajouterCode}
-                disabled={busy}
-              />
-              <p className="stock-compteur">{codes.length} appareil{codes.length > 1 ? 's' : ''} scanné{codes.length > 1 ? 's' : ''}</p>
-              {codes.length > 0 && (
-                <div className="stock-codes">
-                  {codes.map((code) => (
-                    <button key={code} type="button" onClick={() => setCodes((prev) => prev.filter((item) => item !== code))}>
-                      {code} ×
-                    </button>
-                  ))}
-                </div>
-              )}
-              <button className="btn btn-primary" type="button" disabled={busy || codes.length === 0} onClick={validerLot}>
-                Valider l’entrée en stock
-              </button>
-            </>
+
+          <h2>Scanner les IMEI</h2>
+          <p className="materiel-intro">
+            Choisissez un modèle déjà créé, puis scannez. Le bouton Scanner ouvre la caméra. La douchette écrit dans le champ, puis envoie Entrée.
+          </p>
+          <div className="materiel-form">
+            <label>
+              Modèle du lot
+              <select className="form-control" value={catalogueId} onChange={(event) => setCatalogueId(event.target.value)}>
+                <option value="">Choisir une tablette ou une imprimante</option>
+                {catalogue.map((item) => (
+                  <option key={item._id} value={item._id}>{item.libelle}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <Douchette
+            label="Scanner IMEI / N° de série"
+            placeholder="Scannez puis Entrée"
+            onScan={ajouterCode}
+            disabled={busy}
+          />
+          <p className="stock-compteur">{codes.length} appareil{codes.length > 1 ? 's' : ''} scanné{codes.length > 1 ? 's' : ''}</p>
+          {codes.length > 0 && (
+            <div className="stock-codes">
+              {codes.map((code) => (
+                <button key={code} type="button" onClick={() => setCodes((prev) => prev.filter((item) => item !== code))}>
+                  {code} ×
+                </button>
+              ))}
+            </div>
           )}
+          <button className="btn btn-primary" type="button" disabled={busy || codes.length === 0} onClick={validerLot}>
+            Valider l’entrée en stock
+          </button>
           <details className="stock-import">
             <summary>Import Excel ou CSV pour un gros lot fournisseur</summary>
             <div className="materiel-toolbar">
@@ -367,13 +497,36 @@ function Magasin({ stock, consommables, busy, setBusy, setError, setNotice, onDo
 
       {mode === 'consommable' && (
         <>
+          <h2>Ajouter un consommable au catalogue</h2>
+          <form className="materiel-form" onSubmit={ajouterConsommable}>
+            <label>
+              Référence
+              <input className="form-control" value={nouvelleReference} onChange={(event) => setNouvelleReference(event.target.value)} placeholder="PAPIER_58" required />
+            </label>
+            <label>
+              Nom
+              <input className="form-control" value={nouveauNom} onChange={(event) => setNouveauNom(event.target.value)} placeholder="Rouleau papier thermique 58 mm" required />
+            </label>
+            <label>
+              Unité
+              <input className="form-control" value={nouvelleUnite} onChange={(event) => setNouvelleUnite(event.target.value)} />
+            </label>
+            <label>
+              Seuil d’alerte
+              <input className="form-control" type="number" min="0" step="1" value={nouveauSeuil} onChange={(event) => setNouveauSeuil(event.target.value)} />
+            </label>
+            <button className="btn btn-primary" type="submit" disabled={busy}>Créer le consommable</button>
+          </form>
+
+          <h2>Entrée de quantité</h2>
           <p className="materiel-intro">
-            Le papier se suit par référence et quantité. Aucun IMEI n’est demandé.
+            Choisissez un consommable que vous avez créé, puis indiquez la quantité reçue. Aucun IMEI n’est demandé.
           </p>
           <form className="materiel-form" onSubmit={ajouterPapier}>
             <label>
-              Référence
-              <select className="form-control" value={reference} onChange={(event) => setReference(event.target.value)}>
+              Consommable
+              <select className="form-control" value={reference} onChange={(event) => setReference(event.target.value)} required>
+                <option value="">Choisir</option>
                 {consommables.map((item) => (
                   <option key={item.reference} value={item.reference}>{item.nom}</option>
                 ))}
@@ -383,7 +536,7 @@ function Magasin({ stock, consommables, busy, setBusy, setError, setNotice, onDo
               Quantité à ajouter
               <input className="form-control" type="number" min="1" step="1" value={quantite} onChange={(event) => setQuantite(event.target.value)} required />
             </label>
-            <button className="btn btn-primary" type="submit" disabled={busy}>Ajouter au stock</button>
+            <button className="btn btn-primary" type="submit" disabled={busy || !reference}>Ajouter au stock</button>
           </form>
         </>
       )}
@@ -453,9 +606,10 @@ function Magasin({ stock, consommables, busy, setBusy, setError, setNotice, onDo
 function Kits({ stock, kits, consommables, busy, setBusy, setError, setNotice, onDone }) {
   const [nom, setNom] = useState('');
   const [codes, setCodes] = useState([]);
-  const [papierQuantite, setPapierQuantite] = useState('5');
+  const [papierQuantite, setPapierQuantite] = useState('0');
+  const [reference, setReference] = useState('');
   const connus = useMemo(() => new Map(stock.map((item) => [String(item.code).toUpperCase(), item])), [stock]);
-  const papier = consommables[0];
+  const papier = consommables.find((item) => item.reference === reference);
 
   const ajouter = (code) => {
     const propre = code.replace(/\s+/g, '').toUpperCase();
@@ -474,7 +628,7 @@ function Kits({ stock, kits, consommables, busy, setBusy, setError, setNotice, o
         nom,
         codes,
         papierQuantite: Number(papierQuantite),
-        reference: papier && papier.reference,
+        reference,
       }, { headers: authHeaders() });
       setNotice(`Kit ${res.data.nom} prêt au comptoir.`);
       setNom('');
@@ -491,8 +645,8 @@ function Kits({ stock, kits, consommables, busy, setBusy, setError, setNotice, o
     <section className="materiel-section">
       <h2>Préparer un kit</h2>
       <p className="materiel-intro">
-        Scannez une tablette et une imprimante, indiquez le nombre de rouleaux, puis donnez un identifiant comme KIT_NOUAKCHOTT_12.
-        {papier ? ` Stock papier : ${papier.quantite} ${papier.unite}.` : ''}
+        Scannez une tablette et une imprimante, choisissez le consommable si besoin, puis donnez un identifiant comme KIT_NOUAKCHOTT_12.
+        {papier ? ` Stock : ${papier.quantite} ${papier.unite}.` : ''}
       </p>
       <form className="materiel-form" onSubmit={creer}>
         <label>
@@ -500,7 +654,16 @@ function Kits({ stock, kits, consommables, busy, setBusy, setError, setNotice, o
           <input className="form-control" value={nom} onChange={(event) => setNom(event.target.value)} placeholder="KIT_NOUAKCHOTT_12" required />
         </label>
         <label>
-          Rouleaux de papier
+          Consommable
+          <select className="form-control" value={reference} onChange={(event) => setReference(event.target.value)}>
+            <option value="">Aucun</option>
+            {consommables.map((item) => (
+              <option key={item.reference} value={item.reference}>{item.nom}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Quantité
           <input className="form-control" type="number" min="0" step="1" value={papierQuantite} onChange={(event) => setPapierQuantite(event.target.value)} required />
         </label>
         <button className="btn btn-primary" type="submit" disabled={busy || codes.length < 2}>Créer le kit</button>
@@ -638,7 +801,7 @@ function Comptoir({ kits, equipes, busy, setBusy, setError, setNotice, onDone })
 function Sav({ sav, consommables, busy, setBusy, setError, setNotice, onDone }) {
   const comptes = sav.comptes || {};
   const [code, setCode] = useState('');
-  const [reference, setReference] = useState('PAPIER_58');
+  const [reference, setReference] = useState('');
   const [ajustement, setAjustement] = useState('');
 
   const agir = async (cible, etat, libelle) => {
@@ -701,7 +864,8 @@ function Sav({ sav, consommables, busy, setBusy, setError, setNotice, onDone }) 
       <form className="materiel-form" onSubmit={ajusterPapier}>
         <label>
           Référence
-          <select className="form-control" value={reference} onChange={(event) => setReference(event.target.value)}>
+          <select className="form-control" value={reference} onChange={(event) => setReference(event.target.value)} required>
+            <option value="">Choisir un consommable</option>
             {consommables.map((item) => (
               <option key={item.reference} value={item.reference}>{item.nom}</option>
             ))}
@@ -711,7 +875,7 @@ function Sav({ sav, consommables, busy, setBusy, setError, setNotice, onDone }) 
           Quantité à ajouter ou retirer
           <input className="form-control" type="number" step="1" value={ajustement} onChange={(event) => setAjustement(event.target.value)} placeholder="+3 ou -1" required />
         </label>
-        <button className="btn btn-primary" type="submit" disabled={busy}>Ajuster le stock</button>
+        <button className="btn btn-primary" type="submit" disabled={busy || !reference}>Ajuster le stock</button>
       </form>
 
       <h2>Retours</h2>

@@ -81,6 +81,14 @@
   gap: 0.4rem;
 }
 
+.stock-page .stock-scan-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+
 .stock-page .stock-compteur {
   margin: 0 0 1rem;
   font-weight: 700;
