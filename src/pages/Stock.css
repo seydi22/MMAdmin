@@ -81,6 +81,27 @@
   gap: 0.4rem;
 }
 
+.stock-page .stock-compteur {
+  margin: 0 0 1rem;
+  font-weight: 700;
+  color: #005BAC;
+}
+
+.stock-page .stock-import {
+  margin: 1.25rem 0;
+}
+
+.stock-page .stock-import summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 0.75rem;
+}
+
+.stock-page .stock-alerte td {
+  color: #9b1c1c;
+  font-weight: 600;
+}
+
 @media (max-width: 800px) {
   .stock-page .stock-kpis {
     grid-template-columns: 1fr 1fr;

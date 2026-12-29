@@ -18,7 +18,11 @@ const ROLE_LABEL = {
 const formatIp = (ip) => {
   if (!ip) return { text: '—', local: false };
   const text = String(ip).replace(/^::ffff:/, '');
-  return { text, local: text === '::1' || text === '127.0.0.1' };
+  return {
+    text,
+    local: text === '::1' || text === '127.0.0.1',
+    gateway: text === '172.16.0.250',
+  };
 };
 
 const AdminLogs = () => {
@@ -83,7 +87,7 @@ const AdminLogs = () => {
           <div>
             <h1>Journal d'activité</h1>
             <p className="logs-lead">
-              Qui a agi, sur quel dossier, et depuis quelle adresse. Une connexion ouverte sur cet ordinateur (navigateur ou émulateur) apparaît comme ::1. L’adresse du téléphone s’affiche quand l’application l’appelle par l’adresse du réseau, par exemple 192.168.1.20.
+              Qui a agi, sur quel dossier, et depuis quelle adresse. L’adresse réelle du visiteur s’affiche ici dès que la passerelle la transmet au serveur.
             </p>
           </div>
         </header>
@@ -93,7 +97,7 @@ const AdminLogs = () => {
             <input
               type="search"
               className="form-control logs-search"
-              placeholder="Matricule, nom, action ou dossier"
+              placeholder="Matricule, nom, action, dossier ou adresse IP"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -149,6 +153,7 @@ const AdminLogs = () => {
                       <td className="logs-ip">
                         <span>{ip.text}</span>
                         {ip.local && <span>Cet ordinateur</span>}
+                        {ip.gateway && <span>Passerelle</span>}
                       </td>
                     </tr>
                   );

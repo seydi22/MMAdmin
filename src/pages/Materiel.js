@@ -83,14 +83,9 @@ const Materiel = () => {
   const [lignes, setLignes] = useState([]);
   const [equipes, setEquipes] = useState([]);
   const [filtre, setFiltre] = useState('tous');
-  const [marque, setMarque] = useState('');
-  const [modele, setModele] = useState('');
-  const [code, setCode] = useState('');
-  const [type, setType] = useState('maitre');
   const [selection, setSelection] = useState([]);
   const [eamId, setEamId] = useState('');
   const [restitution, setRestitution] = useState('');
-  const [fichier, setFichier] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -132,32 +127,6 @@ const Materiel = () => {
     }
   };
 
-  const ajouter = (event) => {
-    event.preventDefault();
-    run(async () => {
-      await axios.post(`${API_BASE_URL}/api/materiels`, { marque, modele, code, type }, { headers: authHeaders() });
-      setMarque('');
-      setModele('');
-      setCode('');
-      setNotice('Équipement ajouté au stock.');
-    });
-  };
-
-  const importer = () => {
-    if (!fichier) {
-      setError('Choisissez un fichier Excel ou CSV.');
-      return;
-    }
-    const form = new FormData();
-    form.append('fichier', fichier);
-    run(async () => {
-      const res = await axios.post(`${API_BASE_URL}/api/materiels/import`, form, { headers: authHeaders() });
-      const ignores = res.data.ignores || [];
-      setFichier(null);
-      setNotice(`${res.data.crees || 0} équipement(s) importé(s).${ignores.length ? ` ${ignores.length} ligne(s) ignorée(s).` : ''}`);
-    });
-  };
-
   const affecter = () => {
     run(async () => {
       const res = await axios.post(`${API_BASE_URL}/api/materiels/lot`, { ids: selection, eamId }, { headers: authHeaders() });
@@ -188,16 +157,6 @@ const Materiel = () => {
     }
   };
 
-  const modeleFichier = () => {
-    const contenu = '\uFEFFMarque;Modèle;IMEI;Type\nSamsung;Galaxy Tab;123456789012345;tablette\nZebra;ZQ220;SN-ACC-001;imprimante\n';
-    const url = window.URL.createObjectURL(new Blob([contenu], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'modele-materiel.csv';
-    link.click();
-    window.URL.revokeObjectURL(url);
-  };
-
   const basculer = (id) => {
     setSelection((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
   };
@@ -208,42 +167,10 @@ const Materiel = () => {
       <main className="main-content materiel-page">
         <header className="main-header"><h1>Matériel</h1></header>
         <p className="materiel-intro">
-          Une fiche porte la marque, le modèle et l’IMEI ou le numéro de série. L’affectation d’un lot passe les équipements en transit. L’équipe les confirme sur le téléphone : l’appareil maître par son identifiant, l’accessoire par scan. Au retour au siège, le scan détache l’équipe.
+          Vue globale du parc : recherche, état et équipe. L’entrée en stock, les kits et le papier se gèrent dans le portail logistique.
         </p>
         {error && <div className="materiel-alert">{error}</div>}
         {notice && <div className="materiel-alert materiel-alert-ok">{notice}</div>}
-
-        <section className="materiel-section">
-          <h2>Entrée en stock</h2>
-          <form className="materiel-form" onSubmit={ajouter}>
-            <label>Marque<input className="form-control" value={marque} onChange={(event) => setMarque(event.target.value)} required /></label>
-            <label>Modèle<input className="form-control" value={modele} onChange={(event) => setModele(event.target.value)} required /></label>
-            <label>
-              IMEI ou numéro de série
-              <input className="form-control" value={code} onChange={(event) => setCode(event.target.value)} required />
-            </label>
-            <label>
-              Type
-              <select className="form-control" value={type} onChange={(event) => setType(event.target.value)}>
-                <option value="maitre">Appareil maître</option>
-                <option value="tiers">Accessoire</option>
-              </select>
-            </label>
-            <button className="btn btn-primary" type="submit" disabled={saving}>Ajouter</button>
-          </form>
-          <ScanButton onCode={setCode} />
-          <p className="materiel-scan-note">La douchette écrit dans le champ IMEI. La webcam remplit le même champ.</p>
-        </section>
-
-        <section className="materiel-section">
-          <h2>Import en masse</h2>
-          <div className="materiel-toolbar">
-            <input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => setFichier(event.target.files && event.target.files[0])} />
-            <button className="btn btn-primary" type="button" disabled={saving} onClick={importer}>Importer</button>
-            <button className="btn btn-outline-primary" type="button" onClick={modeleFichier}>Modèle CSV</button>
-          </div>
-          <p className="materiel-scan-note">Colonnes : Marque, Modèle, IMEI, Type. Type : tablette, smartphone, imprimante ou accessoire.</p>
-        </section>
 
         <section className="materiel-section">
           <h2>Restitution au siège</h2>
