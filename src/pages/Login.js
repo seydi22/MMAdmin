@@ -5,6 +5,7 @@ import api from '../services/api';
 import './Login.css';
 import logo from '../image/logo.png';
 import ThemeSwitch from '../components/ThemeSwitch';
+import MfaStep from '../components/MfaStep';
 
 const MATRICULE_KEY = 'pnam-login-matricule';
 
@@ -26,7 +27,27 @@ const Login = () => {
   const [notice, setNotice] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [challenge, setChallenge] = useState(null);
   const navigate = useNavigate();
+
+  const openSession = (data) => {
+    const role = data.agent.role;
+    if (role !== 'admin' && role !== 'backoffice' && role !== 'logisticien') {
+      setError('Ce portail est réservé à l’administrateur central, aux comptes back-office et au gestionnaire de stock. PAM, CAM, SAM et AAM se connectent sur l’application mobile.');
+      return;
+    }
+    if (remember) localStorage.setItem(MATRICULE_KEY, formData.matricule);
+    else localStorage.removeItem(MATRICULE_KEY);
+    localStorage.setItem('token', data.token);
+    localStorage.setItem('userRole', role);
+    localStorage.setItem('habilitations', JSON.stringify(data.agent.habilitations || []));
+    navigate(role === 'logisticien' ? '/stock' : '/');
+  };
+
+  const cancelChallenge = (message) => {
+    setChallenge(null);
+    setError(message);
+  };
 
   const handleChange = (event) => {
     setFormData({ ...formData, [event.target.name]: event.target.value });
@@ -39,20 +60,15 @@ const Login = () => {
     setLoading(true);
     try {
       const res = await api.post('/api/agents/login', formData);
-      const role = res.data.agent.role;
-      if (role !== 'admin' && role !== 'backoffice' && role !== 'logisticien') {
-        setError('Ce portail est réservé à l’administrateur central, aux comptes back-office et au gestionnaire de stock. PAM, CAM, SAM et AAM se connectent sur l’application mobile.');
+      openSession(res.data);
+    } catch (err) {
+      const data = (err.response && err.response.data) || {};
+      if (data.challenge) {
+        setFormData((current) => ({ ...current, motDePasse: '' }));
+        setChallenge(data);
         return;
       }
-      if (remember) localStorage.setItem(MATRICULE_KEY, formData.matricule);
-      else localStorage.removeItem(MATRICULE_KEY);
-      localStorage.setItem('token', res.data.token);
-      localStorage.setItem('userRole', role);
-      localStorage.setItem('habilitations', JSON.stringify(res.data.agent.habilitations || []));
-      navigate(role === 'logisticien' ? '/stock' : '/');
-    } catch (err) {
-      const message = err.response && err.response.data && err.response.data.msg;
-      setError(message || 'Connexion impossible. Réessayez.');
+      setError(data.msg || 'Connexion impossible. Réessayez.');
     } finally {
       setLoading(false);
     }
@@ -101,6 +117,9 @@ const Login = () => {
             </div>
           </div>
 
+          {challenge ? (
+            <MfaStep challenge={challenge} matricule={formData.matricule.trim()} onSuccess={openSession} onCancel={cancelChallenge} />
+          ) : (
           <form className="login-form" onSubmit={handleSubmit}>
             <h2>Connexion</h2>
             <p className="login-intro">Administrateur central, comptes back-office et gestionnaire de stock.</p>
@@ -171,6 +190,7 @@ const Login = () => {
               <FaKey aria-hidden="true" />
             </button>
           </form>
+          )}
           <p className="login-footer">© Moov Money {new Date().getFullYear()}</p>
         </section>
       </div>

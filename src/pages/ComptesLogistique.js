@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 
 import axios from 'axios';
 import API_BASE_URL from '../config/apiConfig';
+import MfaResetCell from '../components/MfaResetCell';
 import './Dashboard.css';
 import './ComptesBackoffice.css';
 
@@ -123,17 +124,19 @@ const ComptesLogistique = () => {
                 <th>Matricule</th>
                 <th>Nom</th>
                 <th>État</th>
+                <th>Double authentification</th>
                 <th />
               </tr>
             </thead>
             <tbody>
               {comptes.length === 0 ? (
-                <tr><td colSpan="4">Aucun gestionnaire de stock.</td></tr>
+                <tr><td colSpan="5">Aucun gestionnaire de stock.</td></tr>
               ) : comptes.map((compte) => (
                 <tr key={compte._id}>
                   <td>{compte.matricule}</td>
                   <td>{`${compte.prenom} ${compte.nom}`.trim() || '—'}</td>
                   <td>{compte.actif ? 'Actif' : 'Désactivé'}</td>
+                  <MfaResetCell compte={compte} onError={setError} onDone={(message) => { setNotice(message); load(); }} />
                   <td><button className="btn btn-secondary" type="button" onClick={() => editer(compte)}>Modifier</button></td>
                 </tr>
               ))}

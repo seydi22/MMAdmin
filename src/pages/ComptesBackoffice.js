@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import API_BASE_URL from '../config/apiConfig';
 import { DASHBOARD_BLOCS } from '../utils/portalAccess';
+import MfaResetCell from '../components/MfaResetCell';
 import './Dashboard.css';
 import './ComptesBackoffice.css';
 
@@ -203,18 +204,20 @@ const ComptesBackoffice = () => {
                 <th>Nom</th>
                 <th>État</th>
                 <th>Fonctions</th>
+                <th>Double authentification</th>
                 <th />
               </tr>
             </thead>
             <tbody>
               {comptes.length === 0 ? (
-                <tr><td colSpan="5">Aucun compte back-office.</td></tr>
+                <tr><td colSpan="6">Aucun compte back-office.</td></tr>
               ) : comptes.map((compte) => (
                 <tr key={compte._id}>
                   <td>{compte.matricule}</td>
                   <td>{`${compte.prenom} ${compte.nom}`.trim() || '—'}</td>
                   <td>{compte.actif ? 'Actif' : 'Désactivé'}</td>
                   <td>{(compte.habilitations || []).length}</td>
+                  <MfaResetCell compte={compte} onError={setError} onDone={(message) => { setNotice(message); load(); }} />
                   <td><button className="btn btn-secondary" type="button" onClick={() => editer(compte)}>Modifier</button></td>
                 </tr>
               ))}
