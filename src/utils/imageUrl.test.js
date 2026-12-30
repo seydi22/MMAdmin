@@ -9,6 +9,8 @@ describe('resolveImageUrl', () => {
   it('uses the same-origin upload route when no API base is configured', () => {
     expect(resolveImageUrl('http://localhost:5000/uploads/enseigne.jpg', ''))
       .toBe('/uploads/enseigne.jpg');
+    expect(resolveImageUrl('https://api.example.com/uploads/enseigne.jpg?exp=1&sig=abc', ''))
+      .toBe('/uploads/enseigne.jpg?exp=1&sig=abc');
     expect(resolveImageUrl('/uploads/enseigne.jpg', ''))
       .toBe('/uploads/enseigne.jpg');
   });

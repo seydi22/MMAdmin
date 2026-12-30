@@ -3,8 +3,9 @@ import API_BASE_URL from '../config/apiConfig';
 function uploadPath(imageUrl) {
   if (imageUrl.startsWith('/uploads/')) return imageUrl;
   try {
-    const pathname = new URL(imageUrl).pathname;
-    if (pathname.startsWith('/uploads/')) return pathname;
+    const { pathname, search } = new URL(imageUrl);
+    // La signature temporaire du lien doit être conservée.
+    if (pathname.startsWith('/uploads/')) return `${pathname}${search}`;
   } catch (err) {
     return '';
   }

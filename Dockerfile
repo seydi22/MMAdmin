@@ -12,6 +12,8 @@ ARG REACT_APP_API_URL=
 ENV REACT_APP_API_URL=$REACT_APP_API_URL
 ENV CI=false
 ENV DISABLE_ESLINT_PLUGIN=true
+# Ne pas publier le code source du portail.
+ENV GENERATE_SOURCEMAP=false
 
 RUN npm run build
 
